@@ -23,6 +23,7 @@ type Config struct {
 	HTTP     HTTPConfig
 	Database DatabaseConfig
 	Log      LogConfig
+	Auth     AuthConfig
 }
 
 // HTTPConfig holds HTTP server settings.
@@ -51,6 +52,20 @@ type DatabaseConfig struct {
 type LogConfig struct {
 	Level  slog.Level
 	Format string // "text" or "json"
+}
+
+// AuthConfig holds authentication, session and CSRF settings.
+type AuthConfig struct {
+	CSRFSecret       string // minimal 32 karakter; jangan pernah dicatat di log
+	CookieSecure     bool   // default true di production
+	SessionTTL       time.Duration
+	RememberTTL      time.Duration
+	IdleTimeout      time.Duration
+	MaxLoginAttempts int
+	MaxIPAttempts    int
+	AttemptWindow    time.Duration
+	LockDuration     time.Duration
+	LoginRateLimit   int // maksimum POST /login per menit per IP
 }
 
 // IsProduction reports whether the app runs in production mode.
@@ -98,6 +113,18 @@ func Load() (Config, error) {
 			ConnectTimeout:    l.duration("DB_CONNECT_TIMEOUT", 5*time.Second),
 		},
 		Log: LogConfig{Level: level, Format: format},
+		Auth: AuthConfig{
+			CSRFSecret:       l.str("CSRF_SECRET", ""),
+			CookieSecure:     l.bool("COOKIE_SECURE", env == "production"),
+			SessionTTL:       l.duration("SESSION_TTL", 12*time.Hour),
+			RememberTTL:      l.duration("SESSION_REMEMBER_TTL", 720*time.Hour),
+			IdleTimeout:      l.duration("SESSION_IDLE_TIMEOUT", 2*time.Hour),
+			MaxLoginAttempts: l.int("LOGIN_MAX_ATTEMPTS", 5),
+			MaxIPAttempts:    l.int("LOGIN_MAX_IP_ATTEMPTS", 30),
+			AttemptWindow:    l.duration("LOGIN_ATTEMPT_WINDOW", 15*time.Minute),
+			LockDuration:     l.duration("LOGIN_LOCK_DURATION", 15*time.Minute),
+			LoginRateLimit:   l.int("LOGIN_RATE_LIMIT_PER_MIN", 10),
+		},
 	}
 
 	cfg.validate(l)
@@ -129,6 +156,21 @@ func (c Config) validate(l *loader) {
 	if c.HTTP.Addr == "" {
 		l.errs = append(l.errs, errors.New("HTTP_ADDR must not be empty"))
 	}
+
+	// Nilai rahasia sengaja tidak dimasukkan ke pesan error.
+	if len(c.Auth.CSRFSecret) < 32 {
+		l.errs = append(l.errs, errors.New("CSRF_SECRET is required and must be at least 32 characters"))
+	}
+	if c.Env == "production" && !c.Auth.CookieSecure {
+		l.errs = append(l.errs, errors.New("COOKIE_SECURE must be true in production"))
+	}
+	if c.Auth.SessionTTL <= 0 || c.Auth.RememberTTL <= 0 || c.Auth.IdleTimeout <= 0 ||
+		c.Auth.AttemptWindow <= 0 || c.Auth.LockDuration <= 0 {
+		l.errs = append(l.errs, errors.New("SESSION_* and LOGIN_* durations must be > 0"))
+	}
+	if c.Auth.MaxLoginAttempts < 1 || c.Auth.MaxIPAttempts < 1 || c.Auth.LoginRateLimit < 1 {
+		l.errs = append(l.errs, errors.New("LOGIN_MAX_ATTEMPTS, LOGIN_MAX_IP_ATTEMPTS and LOGIN_RATE_LIMIT_PER_MIN must be >= 1"))
+	}
 }
 
 // loader accumulates parse errors so Load can report them all at once.
@@ -154,6 +196,19 @@ func (l *loader) int(key string, def int) int {
 		return def
 	}
 	return n
+}
+
+func (l *loader) bool(key string, def bool) bool {
+	raw := l.str(key, "")
+	if raw == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(raw)
+	if err != nil {
+		l.errs = append(l.errs, fmt.Errorf("%s: %q is not a valid boolean", key, raw))
+		return def
+	}
+	return b
 }
 
 func (l *loader) duration(key string, def time.Duration) time.Duration {

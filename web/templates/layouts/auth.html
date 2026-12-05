@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · NusaCMS</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1d2327;--muted:#50575e;--border:#c3c4c7;--accent:#2563eb;--err-bg:#fcebea;--err:#8a1f17}
+@media (prefers-color-scheme:dark){:root{--bg:#101418;--card:#1b2026;--text:#e6e8ea;--muted:#a7aeb5;--border:#3a424b;--accent:#6ea0ff;--err-bg:#3a1b19;--err:#ffb4ab}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px}
+h1{margin:0 0 4px;font-size:1.25rem}
+h2{margin:0 0 16px;font-size:1rem;font-weight:500;color:var(--muted)}
+label{display:block;margin:12px 0 4px;font-size:.875rem}
+input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.check{display:flex;align-items:center;gap:8px;margin:14px 0}
+button{width:100%;padding:10px 12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.alert{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--err-bg);color:var(--err);font-size:.875rem}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>NusaCMS</h1>
+{{template "content" .}}
+</main>
+</body>
+</html>

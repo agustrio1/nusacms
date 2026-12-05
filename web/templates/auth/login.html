@@ -1,0 +1,18 @@
+{{define "content"}}
+<h2>Masuk ke akun Anda</h2>
+{{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/login">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <input type="hidden" name="next" value="{{.Next}}">
+
+  <label for="identifier">Email atau username</label>
+  <input id="identifier" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="{{.Identifier}}">
+
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+
+  <label class="check"><input type="checkbox" name="remember" value="1"{{if .Remember}} checked{{end}}> Ingat saya</label>
+
+  <button type="submit">Masuk</button>
+</form>
+{{end}}

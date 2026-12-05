@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
 )
 
@@ -21,9 +20,18 @@ func NewToken(n int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// HashToken mengembalikan SHA-256 hex dari token. Simpan hasil ini di database,
-// jangan simpan token aslinya. Token acak berentropi tinggi tidak butuh bcrypt/argon2.
-func HashToken(token string) string {
+// NewSecret menghasilkan n byte acak mentah (mis. untuk sessions.csrf_secret).
+func NewSecret(n int) ([]byte, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return nil, fmt.Errorf("generate secret: %w", err)
+	}
+	return b, nil
+}
+
+// HashTokenBytes mengembalikan SHA-256 (32 byte) dari token, sesuai kolom
+// bytea token_hash. Simpan hasil ini di database, bukan token aslinya.
+func HashTokenBytes(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
+	return sum[:]
 }
