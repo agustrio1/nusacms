@@ -16,6 +16,7 @@ import (
 	"nusacms/internal/database"
 	"nusacms/internal/health"
 	"nusacms/internal/middleware"
+	"nusacms/internal/rbac"
 	"nusacms/internal/security"
 	"nusacms/web"
 	"nusacms/web/handlers"
@@ -74,6 +75,8 @@ func (a *App) routes() (http.Handler, error) {
 		LockDuration:     ac.LockDuration,
 	}, a.log)
 
+	rbacSvc := rbac.NewService(rbac.NewPGStore(a.db.Pool()), a.log)
+
 	cookies := auth.NewCookieConfig(ac.CookieSecure)
 
 	csrfName := "nusa_csrf"
@@ -123,6 +126,7 @@ func (a *App) routes() (http.Handler, error) {
 		r.Use(middleware.MaxBody(1 << 20))
 		r.Use(csrfMW)
 		r.Use(middleware.Session(authSvc, cookies, a.log))
+		r.Use(middleware.Access(rbacSvc))
 
 		// Placeholder until the public frontend exists (Phase 9).
 		r.Get("/", func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +147,27 @@ func (a *App) routes() (http.Handler, error) {
 				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 				_, _ = fmt.Fprintf(w, "Halo, %s\n", p.User.DisplayName)
 			})
+
+			// Rute uji RBAC sementara, diganti UI admin di Phase 5.
+			r.With(middleware.RequirePermission(rbac.PermDashboardView, a.log)).
+				Get("/admin/dashboard", func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+					_, _ = w.Write([]byte("Dashboard: akses diizinkan\n"))
+				})
+
+			r.With(middleware.RequirePermission(rbac.PermRolesManage, a.log)).
+				Get("/admin/roles", func(w http.ResponseWriter, r *http.Request) {
+					roles, err := rbacSvc.ListRoles(r.Context(), rbac.AccessFrom(r.Context()))
+					if err != nil {
+						a.log.ErrorContext(r.Context(), "list roles", slog.Any("error", err))
+						http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+						return
+					}
+					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+					for _, role := range roles {
+						_, _ = fmt.Fprintf(w, "%s\t%d anggota\tsistem=%t\n", role.Slug, role.MemberCount, role.IsSystem)
+					}
+				})
 		})
 	})
 
