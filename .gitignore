@@ -1,0 +1,17 @@
+.env
+*.log
+*.tmp
+
+/bin/
+/build/
+/dist/
+
+web/static/uploads/*
+!web/static/uploads/.gitkeep
+
+*.db
+*.sqlite
+
+.DS_Store
+.idea/
+.vscode/
