@@ -18,7 +18,7 @@ const (
 )
 
 var (
-	ErrInvalidHash     = errors.New("security: invalid password hash format")
+	ErrInvalidHash      = errors.New("security: invalid password hash format")
 	ErrPasswordTooShort = errors.New("password terlalu pendek")
 	ErrPasswordTooLong  = errors.New("password terlalu panjang")
 )

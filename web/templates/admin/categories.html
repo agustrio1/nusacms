@@ -1,0 +1,156 @@
+{{define "content"}}
+<div class="grid gap-6 lg:grid-cols-5">
+
+  <section class="card self-start lg:col-span-2">
+    <div class="card-header">
+      <h3 class="card-title">{{if .EditID}}Ubah kategori{{else}}Tambah kategori{{end}}</h3>
+      {{if .EditID}}<a class="btn btn-ghost btn-sm" href="/admin/categories">Batal</a>{{end}}
+    </div>
+
+    <form method="post" novalidate data-seo-form data-seo-path="category"
+          action="{{if .EditID}}/admin/categories/{{.EditID}}{{else}}/admin/categories{{end}}">
+      <div class="card-body space-y-4">
+        {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+        <div>
+          <label class="label" for="c-name">Nama</label>
+          <input id="c-name" name="name" class="input" maxlength="100" required
+                 value="{{.Form.Name}}" data-f="name">
+        </div>
+
+        <div>
+          <label class="label" for="c-slug">Slug</label>
+          <div class="flex">
+            <span class="inline-flex items-center rounded-l-md border border-r-0 border-border px-3 text-sm text-foreground-muted">/category/</span>
+            <input id="c-slug" name="slug" class="input rounded-l-none"
+                   value="{{.Form.Slug}}" placeholder="otomatis dari nama" data-f="slug">
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="c-parent">Induk</label>
+          <select id="c-parent" name="parent_id" class="input">
+            <option value="">— Tingkat atas —</option>
+            {{range .Parents}}<option value="{{.ID}}"{{if eq .ID $.Form.ParentID}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <p class="mt-1 text-xs text-foreground-subtle">Hierarki maksimal 5 tingkat.</p>
+        </div>
+
+        <div>
+          <label class="label" for="c-desc">Deskripsi</label>
+          <textarea id="c-desc" name="description" rows="3" class="textarea" maxlength="1000"
+                    data-f="desc">{{.Form.Description}}</textarea>
+        </div>
+
+        <div>
+          <label class="label" for="c-order">Urutan</label>
+          <input id="c-order" name="sort_order" inputmode="numeric" class="input"
+                 value="{{.Form.SortOrder}}" placeholder="0">
+          <p class="mt-1 text-xs text-foreground-subtle">Angka kecil tampil lebih dulu.</p>
+        </div>
+
+        <div class="space-y-4 border-t border-border pt-4">
+          <div>
+            <h4 class="text-sm font-semibold">SEO</h4>
+            <p class="text-xs text-foreground-subtle">Atur tampilan kategori ini di hasil pencarian Google.</p>
+          </div>
+
+          <div class="rounded-md border border-border p-3" aria-label="Pratinjau hasil Google">
+            <p class="text-xs text-foreground-subtle">Pratinjau hasil Google</p>
+            <p class="mt-2 truncate text-xs text-foreground-muted" data-pv="url">/category/{{.Form.Slug}}</p>
+            <p class="mt-0.5 text-lg leading-snug text-brand" data-pv="title">{{if .Form.SEOTitle}}{{.Form.SEOTitle}}{{else}}{{.Form.Name}}{{end}}</p>
+            <p class="mt-0.5 text-sm text-foreground-muted" data-pv="desc">{{if .Form.SEODesc}}{{.Form.SEODesc}}{{else}}{{.Form.Description}}{{end}}</p>
+          </div>
+
+          <div>
+            <label class="label" for="c-st">Judul SEO</label>
+            <input id="c-st" name="seo_title" class="input" maxlength="200"
+                   value="{{.Form.SEOTitle}}" placeholder="Kosong = pakai nama kategori" data-f="seo-title">
+            <div class="mt-2" data-meter="title" data-min="30" data-max="60"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 60</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="c-sd">Meta deskripsi</label>
+            <textarea id="c-sd" name="seo_description" rows="3" class="textarea" maxlength="320"
+                      data-f="seo-desc">{{.Form.SEODesc}}</textarea>
+            <div class="mt-2" data-meter="desc" data-min="120" data-max="156"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 156</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="c-cu">URL kanonis</label>
+            <input id="c-cu" name="canonical_url" class="input" value="{{.Form.Canonical}}" placeholder="https://">
+            <p class="mt-1 text-xs text-foreground-subtle">Isi hanya jika halaman ini duplikat dari URL lain.</p>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full">{{if .EditID}}Simpan perubahan{{else}}Tambah kategori{{end}}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card lg:col-span-3">
+    <div class="card-header"><h3 class="card-title">Semua kategori</h3></div>
+    {{if .Notice}}<div class="alert alert-success m-4" role="status">{{.Notice}}</div>{{end}}
+    {{if .Rows}}
+    <div class="table-wrap rounded-none border-0">
+      <table class="data-table">
+        <thead><tr>
+          <th scope="col">Nama</th>
+          <th scope="col">Artikel</th>
+          <th scope="col">SEO</th>
+          <th scope="col"><span class="sr-only">Aksi</span></th>
+        </tr></thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <td>
+              <span class="{{if eq .Indent 20}}ml-4{{else if eq .Indent 40}}ml-8{{else if eq .Indent 60}}ml-12{{else if eq .Indent 80}}ml-16{{end}} inline-flex items-center gap-2">
+                {{if gt .Indent 0}}<span class="text-foreground-subtle" aria-hidden="true">└</span>{{end}}
+                <span>
+                  <span class="block font-medium">{{.Name}}</span>
+                  <code class="text-xs text-foreground-subtle">/category/{{.Slug}}</code>
+                </span>
+                {{if eq .ID $.EditID}}<span class="badge badge-info">Diedit</span>{{end}}
+              </span>
+            </td>
+            <td class="tabular-nums">{{.PostCount}}</td>
+            <td>
+              {{if and .SEO.Title .SEO.Description}}<span class="badge badge-success">Lengkap</span>{{else}}<span class="badge badge-warning">Belum lengkap</span>{{end}}
+            </td>
+            <td class="whitespace-nowrap text-right">
+              <a class="btn btn-ghost btn-sm" href="/admin/categories/{{.ID}}/edit">Ubah</a>
+              <form method="post" action="/admin/categories/{{.ID}}/delete" class="inline"
+                    data-confirm-submit="Hapus kategori ini?">
+                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                <button type="submit" class="btn btn-ghost btn-sm text-danger">Hapus</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-state">
+      <p class="empty-state-title">Belum ada kategori</p>
+      <p class="empty-state-text">Tambahkan kategori pertama lewat formulir.</p>
+    </div>
+    {{end}}
+  </section>
+</div>
+
+<script src="/static/js/taxonomy.js?v={{.AssetVersion}}" defer></script>
+{{end}}

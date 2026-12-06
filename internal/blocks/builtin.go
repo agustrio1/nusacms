@@ -24,6 +24,7 @@ func builtinTypes() []BlockType {
 		Func{TypeName: "gallery", NormalizeFn: normGallery, RenderFn: renderGallery, MediaFn: mediaGallery},
 		Func{TypeName: "quote", NormalizeFn: normQuote, RenderFn: renderQuote, TextFn: textQuote},
 		Func{TypeName: "list", NormalizeFn: normList, RenderFn: renderList, TextFn: textList},
+		TableType(),
 		Func{TypeName: "code", NormalizeFn: normCode, RenderFn: renderCode},
 		Func{TypeName: "separator", NormalizeFn: normSeparator, RenderFn: renderSeparator},
 		Func{TypeName: "button", NormalizeFn: normButton, RenderFn: renderButton},

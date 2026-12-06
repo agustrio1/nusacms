@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"nusacms/internal/auth"
+	"nusacms/internal/blocks"
 	"nusacms/internal/config"
 	"nusacms/internal/dashboard"
 	"nusacms/internal/database"
@@ -19,8 +20,11 @@ import (
 	"nusacms/internal/install"
 	"nusacms/internal/middleware"
 	"nusacms/internal/notifications"
+	"nusacms/internal/posts"
 	"nusacms/internal/rbac"
+	"nusacms/internal/scheduler"
 	"nusacms/internal/security"
+	"nusacms/internal/taxonomy"
 	"nusacms/web"
 	"nusacms/web/handlers"
 )
@@ -31,6 +35,7 @@ type App struct {
 	log    *slog.Logger
 	db     *database.DB
 	server *http.Server
+	runner *scheduler.Runner
 }
 
 // New connects to the database and builds the HTTP server.
@@ -81,6 +86,23 @@ func (a *App) routes() (http.Handler, error) {
 	rbacSvc := rbac.NewService(rbac.NewPGStore(a.db.Pool()), a.log)
 	installSvc := install.NewService(a.db.Pool(), hasher)
 	dashSvc := dashboard.NewService(a.db.Pool())
+	taxSvc := taxonomy.NewService(taxonomy.NewPGStore(a.db.Pool()), a.log)
+
+	// Media loader nil sampai Phase 7: blok gambar dilewati saat render.
+	postSvc := posts.NewService(posts.NewPGStore(a.db.Pool()), blocks.DefaultRegistry(), taxSvc, nil, a.log)
+
+	// Pekerjaan latar belakang (Phase 6G): penerbitan artikel terjadwal.
+	a.runner = scheduler.New(a.log)
+	if err := a.runner.Add(scheduler.Job{
+		Name:     "publish-scheduled-posts",
+		Interval: 30 * time.Second,
+		Run: func(ctx context.Context) error {
+			_, err := postSvc.PublishDue(ctx)
+			return err
+		},
+	}); err != nil {
+		return nil, fmt.Errorf("scheduler: %w", err)
+	}
 
 	cookies := auth.NewCookieConfig(ac.CookieSecure)
 
@@ -116,6 +138,8 @@ func (a *App) routes() (http.Handler, error) {
 	installH := handlers.NewInstallHandler(installSvc, authSvc, renderer, cookies, config.InstallToken(), config.Version, a.log)
 	adminH := handlers.NewAdminHandler(renderer, rbacSvc, notifications.NewService(a.db.Pool()), config.Version, a.log)
 	dashH := handlers.NewDashboardHandler(adminH, dashSvc)
+	taxH := handlers.NewTaxonomyHandler(adminH, taxSvc)
+	postsH := handlers.NewPostsHandler(adminH, postSvc, taxSvc)
 	loginLimiter := middleware.NewRateLimiter(ac.LoginRateLimit, time.Minute)
 	clientKey := func(r *http.Request) string { return middleware.ClientIP(r).String() }
 
@@ -165,6 +189,11 @@ func (a *App) routes() (http.Handler, error) {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAuth)
 
+			// Placeholder "segera hadir" dipasang PERTAMA. Di chi, pendaftaran
+			// rute yang sama belakangan menimpa yang lebih dulu, jadi rute
+			// asli di bawah ini yang menang.
+			adminH.MountPlaceholders(r)
+
 			r.Get("/admin", func(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, "/admin/dashboard", http.StatusSeeOther)
 			})
@@ -179,18 +208,53 @@ func (a *App) routes() (http.Handler, error) {
 
 			r.With(adminH.RequireAny(rbac.PermRolesManage)).Get("/admin/roles", adminH.Roles)
 
-			// Menu lain: halaman "segera hadir" yang tetap dilindungi permission.
-			adminH.MountPlaceholders(r)
+			// Kategori dan tag (Phase 6D).
+			catManage := adminH.RequireAny(rbac.PermCategoriesManage)
+			r.With(catManage).Get("/admin/categories", taxH.Categories)
+			r.With(catManage).Post("/admin/categories", taxH.CategoryCreate)
+			r.With(catManage).Get("/admin/categories/{id}/edit", taxH.CategoryEdit)
+			r.With(catManage).Post("/admin/categories/{id}", taxH.CategoryUpdate)
+			r.With(catManage).Post("/admin/categories/{id}/delete", taxH.CategoryDelete)
+
+			tagManage := adminH.RequireAny(rbac.PermTagsManage)
+			r.With(tagManage).Get("/admin/tags", taxH.Tags)
+			r.With(tagManage).Post("/admin/tags", taxH.TagCreate)
+			r.With(tagManage).Get("/admin/tags/{id}/edit", taxH.TagEdit)
+			r.With(tagManage).Post("/admin/tags/{id}", taxH.TagUpdate)
+			r.With(tagManage).Post("/admin/tags/{id}/delete", taxH.TagDelete)
+
+			// Artikel (Phase 6E). Izin per-artikel diperiksa lagi di posts.Service.
+			postAny := adminH.RequireAny(rbac.PermPostsView, rbac.PermPostsCreate, rbac.PermPostsEdit, rbac.PermPostsEditOwn)
+			postCreate := adminH.RequireAny(rbac.PermPostsCreate)
+			r.With(postAny).Get("/admin/posts", postsH.List)
+			r.With(postCreate).Get("/admin/posts/create", postsH.New)
+			r.With(postCreate).Post("/admin/posts", postsH.Create)
+			// Pratinjau (Phase 6H). Rute statis /preview menang atas /{id} di chi.
+			r.With(postCreate).Post("/admin/posts/preview", postsH.PreviewDraft)
+			r.With(postAny).Get("/admin/posts/{id}/preview", postsH.Preview)
+			r.With(postAny).Post("/admin/posts/{id}/preview", postsH.PreviewDraft)
+			r.With(postAny).Get("/admin/posts/{id}/edit", postsH.Edit)
+			r.With(postAny).Post("/admin/posts/{id}", postsH.Update)
+			r.With(postAny).Post("/admin/posts/{id}/status", postsH.Status)
+			r.With(postAny).Post("/admin/posts/{id}/restore", postsH.Restore)
+			r.With(postAny).Post("/admin/posts/{id}/delete", postsH.Delete)
+			r.With(postAny).Post("/admin/posts/{id}/autosave", postsH.Autosave)
+			r.With(postAny).Post("/admin/posts/{id}/revisions/{n}/restore", postsH.RestoreRevision)
 		})
 	})
 
 	return r, nil
 }
 
-// Run serves HTTP until ctx is cancelled, then shuts down gracefully.
+// Run serves HTTP dan menjalankan job latar belakang sampai ctx dibatalkan,
+// lalu shutdown dengan rapi.
 func (a *App) Run(ctx context.Context) error {
-	errCh := make(chan error, 1)
+	runCtx, stop := context.WithCancel(ctx)
+	defer stop()
 
+	a.runner.Start(runCtx)
+
+	errCh := make(chan error, 1)
 	go func() {
 		a.log.Info("http server listening", slog.String("addr", a.cfg.HTTP.Addr))
 		if err := a.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -200,6 +264,8 @@ func (a *App) Run(ctx context.Context) error {
 
 	select {
 	case err := <-errCh:
+		stop()
+		a.runner.Wait()
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
 		a.log.Info("shutdown signal received")
@@ -209,8 +275,12 @@ func (a *App) Run(ctx context.Context) error {
 	defer cancel()
 
 	if err := a.server.Shutdown(shutdownCtx); err != nil {
+		stop()
+		a.runner.Wait()
 		return fmt.Errorf("graceful shutdown: %w", err)
 	}
+	stop()
+	a.runner.Wait() // tunggu job yang sedang berjalan, sebelum DB ditutup di Close()
 	a.log.Info("http server stopped")
 	return nil
 }

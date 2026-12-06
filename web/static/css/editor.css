@@ -1,0 +1,60 @@
+/* Editor blok. CSS biasa, flat, mengikuti warna teks tema (tanpa gradient). */
+.pe-list { display: block; }
+
+.pe-block {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.pe-block:focus-within {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.pe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.pe-title { font-size: 0.75rem; font-weight: 600; opacity: 0.7; }
+.pe-tools { display: flex; gap: 0.125rem; }
+
+.pe-body { display: grid; gap: 0.75rem; padding: 0.75rem; }
+.pe-field { display: grid; gap: 0.25rem; }
+.pe-note { font-size: 0.75rem; opacity: 0.65; }
+
+.pe-bar { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.25rem; }
+
+.pe-rich {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 0.375rem;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.pe-rich:focus { border-color: color-mix(in srgb, currentColor 60%, transparent); }
+.pe-rich:empty::before { content: attr(data-placeholder); opacity: 0.5; }
+
+.pe-inline { display: flex; align-items: center; gap: 0.5rem; }
+
+.pe-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.pe-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; }
+.pe-col { min-width: 0; }
+
+.pe-add { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+
+.pe-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+  tab-size: 2;
+}

@@ -13,6 +13,7 @@ import (
 type Querier interface {
 	AddRolePermission(ctx context.Context, arg AddRolePermissionParams) error
 	AssignRoleToUser(ctx context.Context, arg AssignRoleToUserParams) error
+	CategorySlugExists(ctx context.Context, arg CategorySlugExistsParams) (bool, error)
 	ClearRolePermissions(ctx context.Context, roleID pgtype.UUID) error
 	ConsumeEmailVerificationToken(ctx context.Context, id pgtype.UUID) (int64, error)
 	// Returns 1 only for the first caller, making tokens strictly single-use.
@@ -20,20 +21,27 @@ type Querier interface {
 	CountRecentFailedLoginsByIP(ctx context.Context, arg CountRecentFailedLoginsByIPParams) (int64, error)
 	CountRecentFailedLoginsByIdentifier(ctx context.Context, arg CountRecentFailedLoginsByIdentifierParams) (int64, error)
 	CountSuperAdmins(ctx context.Context) (int64, error)
+	CountTags(ctx context.Context, search pgtype.Text) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
+	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
 	CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) (EmailVerificationToken, error)
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) (PasswordResetToken, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
+	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteCategory(ctx context.Context, id pgtype.UUID) error
 	DeleteOldLoginAttempts(ctx context.Context) (int64, error)
 	// System roles are protected by a database trigger.
 	DeleteRole(ctx context.Context, id pgtype.UUID) error
 	DeleteStalePasswordResetTokens(ctx context.Context) (int64, error)
 	DeleteStaleSessions(ctx context.Context) (int64, error)
+	DeleteTag(ctx context.Context, id pgtype.UUID) error
 	GetActiveSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
+	GetCategoryByID(ctx context.Context, id pgtype.UUID) (Category, error)
 	GetRoleByID(ctx context.Context, id pgtype.UUID) (Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
+	GetTagByID(ctx context.Context, id pgtype.UUID) (Tag, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 	// Login accepts either email or username (both case-insensitive citext).
@@ -42,9 +50,14 @@ type Querier interface {
 	GetValidEmailVerificationToken(ctx context.Context, tokenHash []byte) (EmailVerificationToken, error)
 	GetValidPasswordResetToken(ctx context.Context, tokenHash []byte) (PasswordResetToken, error)
 	InvalidatePasswordResetTokens(ctx context.Context, userID pgtype.UUID) error
+	ListCategories(ctx context.Context) ([]ListCategoriesRow, error)
 	ListPermissions(ctx context.Context) ([]Permission, error)
 	ListRolePermissionKeys(ctx context.Context, roleID pgtype.UUID) ([]string, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	// The service must escape % and _ in the search term before passing it in.
+	ListTags(ctx context.Context, arg ListTagsParams) ([]ListTagsRow, error)
+	// Names must be lower-cased by the caller (tags.name is citext).
+	ListTagsByNames(ctx context.Context, names []string) ([]Tag, error)
 	ListUserPermissionKeys(ctx context.Context, userID pgtype.UUID) ([]string, error)
 	ListUserRoles(ctx context.Context, userID pgtype.UUID) ([]Role, error)
 	ListUserSessions(ctx context.Context, userID pgtype.UUID) ([]Session, error)
@@ -66,8 +79,11 @@ type Querier interface {
 	RotateSessionToken(ctx context.Context, arg RotateSessionTokenParams) error
 	SetUserStatus(ctx context.Context, arg SetUserStatusParams) error
 	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
+	TagSlugExists(ctx context.Context, arg TagSlugExistsParams) (bool, error)
 	TouchSession(ctx context.Context, id pgtype.UUID) error
+	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
+	UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UserHasPermission(ctx context.Context, arg UserHasPermissionParams) (bool, error)

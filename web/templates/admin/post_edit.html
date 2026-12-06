@@ -1,0 +1,270 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/css/block-editor.css?v={{.AssetVersion}}">
+
+{{if .Error}}<div class="alert alert-danger mb-4" role="alert">{{.Error}}</div>{{end}}
+{{if .Notice}}<div class="alert alert-success mb-4" role="status">{{.Notice}}</div>{{end}}
+{{if .Locked}}<div class="alert alert-warning mb-4" role="status">Artikel ada di sampah. Pulihkan dulu untuk mengubahnya.</div>{{end}}
+
+<form id="post-form" method="post" novalidate data-seo-form data-seo-path="artikel"
+      {{if .PostID}}data-autosave-url="/admin/posts/{{.PostID}}/autosave"{{end}}
+      action="{{if .PostID}}/admin/posts/{{.PostID}}{{else}}/admin/posts{{end}}">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <input type="hidden" name="base_updated_at" value="{{.Form.BaseUpdatedAt}}">
+  <input type="hidden" name="content" id="content-input" value="{{.Form.Content}}">
+
+  <div class="be-sticky">
+    <div class="be-topbar">
+      <a class="be-tb" href="/admin/posts" title="Kembali ke daftar artikel" aria-label="Kembali ke daftar artikel">←</a>
+      {{if not .Locked}}
+      <button type="button" class="be-tb" id="be-add" title="Tambah blok" aria-label="Tambah blok">+</button>
+      <button type="button" class="be-tb" id="be-undo" title="Urungkan perubahan blok" aria-label="Urungkan" disabled>↶</button>
+      <button type="button" class="be-tb" id="be-redo" title="Ulangi" aria-label="Ulangi" disabled>↷</button>
+      {{end}}
+
+      <span class="be-status" id="autosave-status" aria-live="polite">{{if not .PostID}}Draf baru{{end}}</span>
+      {{if .PostID}}<span class="badge {{if eq .Tone "success"}}badge-success{{else if eq .Tone "warning"}}badge-warning{{else if eq .Tone "info"}}badge-info{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>{{end}}
+
+      <button type="button" class="btn btn-ghost btn-sm" data-sidebar-toggle aria-controls="post-sidebar">Pengaturan</button>
+
+      {{if .Locked}}
+      <a class="btn btn-ghost btn-sm" href="/admin/posts/{{.PostID}}/preview" target="_blank" rel="noopener">Pratinjau</a>
+      {{else}}
+      <button type="submit" class="btn btn-ghost btn-sm" formaction="{{if .PostID}}/admin/posts/{{.PostID}}/preview{{else}}/admin/posts/preview{{end}}" formtarget="_blank" formnovalidate>Pratinjau</button>
+      {{end}}
+
+      {{if not .Locked}}
+      <button type="submit" class="btn btn-secondary btn-sm" id="be-save" data-be-action>{{if .PostID}}Simpan{{else}}Simpan draf{{end}}</button>
+      {{if .PostID}}
+        {{range .Actions}}{{if .Primary}}<button type="submit" form="status-form" name="status" value="{{.Value}}" class="btn btn-primary btn-sm" data-be-action>{{.Label}}</button>{{end}}{{end}}
+      {{else if .CanPublish}}
+        <button type="button" class="btn btn-primary btn-sm" id="be-publish-new" data-be-action>Terbitkan</button>
+      {{end}}
+      {{end}}
+    </div>
+    {{if not .Locked}}<div class="be-blockbar" id="be-blockbar" role="toolbar" aria-label="Alat blok"></div>{{end}}
+  </div>
+
+  <div id="be-banner" class="alert alert-danger be-banner" role="alert" hidden></div>
+
+  <div class="be-layout" id="be-layout">
+
+    <div class="be-main">
+      <div class="be-page">
+        <label class="sr-only" for="p-title">Judul</label>
+        <input id="p-title" name="title" class="be-title" maxlength="200" required autocomplete="off"
+               value="{{.Form.Title}}" data-f="name" placeholder="Tambahkan judul">
+
+        <div class="be-permalink">
+          <span>/posts/</span>
+          <input id="p-slug" name="slug" value="{{.Form.Slug}}" placeholder="otomatis dari judul"
+                 data-f="slug" aria-label="Slug" autocomplete="off">
+        </div>
+
+        <div id="block-editor" class="be-canvas"
+             data-can-html="{{if .CanPublish}}1{{else}}0{{end}}" data-locked="{{if .Locked}}1{{else}}0{{end}}"></div>
+        <noscript><p class="text-sm text-danger">Editor blok membutuhkan JavaScript.</p></noscript>
+      </div>
+    </div>
+
+    <aside id="post-sidebar" class="be-sidebar" aria-label="Pengaturan artikel">
+      <div class="be-sidebar-head">
+        <strong>Pengaturan artikel</strong>
+        <button type="button" class="btn btn-secondary btn-sm" data-sidebar-close>Tutup</button>
+      </div>
+
+      <details class="be-panel" open>
+        <summary>Status dan terbit</summary>
+        <div class="be-panel-body space-y-3">
+          {{if .PostID}}
+          <dl class="space-y-1 text-sm">
+            <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Status</dt><dd>{{.StatusLabel}}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Diperbarui</dt><dd>{{.Updated}}</dd></div>
+            {{if .PublishedAt}}<div class="flex justify-between gap-3"><dt class="text-foreground-muted">{{.PublishedLabel}}</dt><dd>{{.PublishedAt}}</dd></div>{{end}}
+          </dl>
+          {{else}}
+          <p class="text-sm text-foreground-muted">Simpan draf dulu untuk membuka opsi status dan revisi.</p>
+          {{end}}
+
+          {{if and .PostID (not .Locked)}}
+          <div class="space-y-3 border-t border-border pt-3">
+            <p class="text-xs text-foreground-subtle">Tombol status otomatis menyimpan isi editor lebih dulu.</p>
+            {{if .ShowDate}}
+            <div>
+              <label class="label" for="publish-at">Tanggal terbit atau jadwal</label>
+              <input id="publish-at" type="datetime-local" name="publish_at" form="status-form" class="input">
+              <p class="mt-1 text-xs text-foreground-subtle">Kosong = sekarang. Tanggal masa depan menjadi terjadwal. Zona waktu mengikuti server.</p>
+            </div>
+            {{end}}
+            <div class="grid gap-2">
+              {{range .Actions}}
+              <button type="submit" form="status-form" name="status" value="{{.Value}}" class="btn {{if .Primary}}btn-primary{{else}}btn-secondary{{end}} btn-sm">{{.Label}}</button>
+              {{end}}
+              <button type="submit" form="status-form" name="status" value="trashed" class="btn btn-ghost btn-sm text-danger">Pindahkan ke sampah</button>
+            </div>
+          </div>
+          {{end}}
+
+          {{if .Locked}}
+          <div class="grid gap-2">
+            <button type="submit" form="restore-form" class="btn btn-primary btn-sm">Pulihkan artikel</button>
+            {{if .CanDelete}}<button type="submit" form="delete-form" class="btn btn-ghost btn-sm text-danger">Hapus permanen</button>{{end}}
+          </div>
+          {{end}}
+        </div>
+      </details>
+
+      <details class="be-panel" open>
+        <summary>Kategori</summary>
+        <div class="be-panel-body">
+          {{if .Categories}}
+          <ul class="space-y-2 text-sm">
+            {{range .Categories}}
+            <li class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-2 {{.Class}}">
+                <input type="checkbox" name="category_ids" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+                <span>{{.Name}}</span>
+              </label>
+              <label class="flex items-center gap-1 text-xs text-foreground-subtle">
+                <input type="radio" name="primary_category_id" value="{{.ID}}"{{if .Primary}} checked{{end}}>
+                Utama
+              </label>
+            </li>
+            {{end}}
+          </ul>
+          <p class="mt-2 text-xs text-foreground-subtle">Maksimal 10 kategori. Kosong pada "Utama" = kategori pertama.</p>
+          {{else}}
+          <p class="text-sm text-foreground-muted">Belum ada kategori.</p>
+          {{end}}
+        </div>
+      </details>
+
+      <details class="be-panel" open>
+        <summary>Tag</summary>
+        <div class="be-panel-body">
+          <label class="label" for="p-tags">Tag (pisahkan dengan koma)</label>
+          <input id="p-tags" name="tags" class="input" value="{{.Form.Tags}}" placeholder="go, cms, tutorial">
+          <p class="mt-1 text-xs text-foreground-subtle">Tag yang belum ada dibuat otomatis. Maksimal 20.</p>
+        </div>
+      </details>
+
+      <details class="be-panel">
+        <summary>Gambar unggulan</summary>
+        <div class="be-panel-body">
+          <label class="label" for="p-media">ID media</label>
+          <input id="p-media" name="featured_media_id" class="input" value="{{.Form.FeaturedMediaID}}" placeholder="UUID media">
+          <p class="mt-1 text-xs text-foreground-subtle">Sementara memakai ID. Pemilih gambar hadir di Phase 7.</p>
+        </div>
+      </details>
+
+      <details class="be-panel">
+        <summary>Ringkasan</summary>
+        <div class="be-panel-body">
+          <label class="label" for="p-excerpt">Ringkasan (opsional)</label>
+          <textarea id="p-excerpt" name="excerpt" rows="3" class="textarea" maxlength="500" data-f="desc">{{.Form.Excerpt}}</textarea>
+          <p class="mt-1 text-xs text-foreground-subtle">Kosong = dibuat otomatis dari isi artikel.</p>
+        </div>
+      </details>
+
+      <details class="be-panel">
+        <summary>SEO</summary>
+        <div class="be-panel-body space-y-4">
+          <div class="rounded-md border border-border p-3" aria-label="Pratinjau hasil Google">
+            <p class="text-xs text-foreground-subtle">Pratinjau hasil Google</p>
+            <p class="mt-2 truncate text-xs text-foreground-muted" data-pv="url">/posts/{{.Form.Slug}}</p>
+            <p class="mt-0.5 text-lg leading-snug text-brand" data-pv="title">{{if .Form.SEOTitle}}{{.Form.SEOTitle}}{{else}}{{.Form.Title}}{{end}}</p>
+            <p class="mt-0.5 text-sm text-foreground-muted" data-pv="desc">{{if .Form.SEODesc}}{{.Form.SEODesc}}{{else}}{{.Form.Excerpt}}{{end}}</p>
+          </div>
+
+          <div>
+            <label class="label" for="p-st">Judul SEO</label>
+            <input id="p-st" name="seo_title" class="input" maxlength="200" value="{{.Form.SEOTitle}}"
+                   placeholder="Kosong = pakai judul artikel" data-f="seo-title">
+            <div class="mt-2" data-meter="title" data-min="30" data-max="60"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 60</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="p-sd">Meta deskripsi</label>
+            <textarea id="p-sd" name="seo_description" rows="3" class="textarea" maxlength="320" data-f="seo-desc">{{.Form.SEODesc}}</textarea>
+            <div class="mt-2" data-meter="desc" data-min="120" data-max="156"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 156</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="p-cu">URL kanonis</label>
+            <input id="p-cu" name="canonical_url" class="input" value="{{.Form.Canonical}}" placeholder="https://">
+            <p class="mt-1 text-xs text-foreground-subtle">Isi hanya jika artikel ini duplikat dari URL lain.</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="be-panel">
+        <summary>Opsi</summary>
+        <div class="be-panel-body space-y-2 text-sm">
+          <label class="flex items-center gap-2"><input type="checkbox" name="allow_comments" value="1"{{if .Form.AllowComments}} checked{{end}}> Izinkan komentar</label>
+          {{if .CanPublish}}
+          <label class="flex items-center gap-2"><input type="checkbox" name="is_featured" value="1"{{if .Form.IsFeatured}} checked{{end}}> Artikel unggulan</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="is_sticky" value="1"{{if .Form.IsSticky}} checked{{end}}> Sematkan di atas (sticky)</label>
+          {{end}}
+        </div>
+      </details>
+
+      {{if .PostID}}
+      <details class="be-panel">
+        <summary>Revisi</summary>
+        {{if .Revisions}}
+        <ul class="divide-y divide-border text-sm">
+          {{range .Revisions}}
+          <li class="flex items-center justify-between gap-3 px-4 py-2.5">
+            <span>
+              <span class="font-medium">#{{.Number}}</span>
+              {{if .Autosave}}<span class="badge badge-neutral">Autosave</span>{{end}}
+              <span class="block text-xs text-foreground-subtle">{{.When}}</span>
+            </span>
+            <span class="flex items-center gap-1">
+              <a class="btn btn-ghost btn-sm" href="/admin/posts/{{$.PostID}}/preview?rev={{.Number}}" target="_blank" rel="noopener">Lihat</a>
+              {{if not $.Locked}}
+              <button type="submit" form="rev-form" formaction="/admin/posts/{{$.PostID}}/revisions/{{.Number}}/restore" class="btn btn-ghost btn-sm">Pulihkan</button>
+              {{end}}
+            </span>
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <p class="px-4 pb-4 text-sm text-foreground-muted">Belum ada revisi.</p>
+        {{end}}
+      </details>
+      {{end}}
+    </aside>
+  </div>
+</form>
+
+{{if .PostID}}
+<form id="status-form" method="post" action="/admin/posts/{{.PostID}}/status">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+</form>
+<form id="restore-form" method="post" action="/admin/posts/{{.PostID}}/restore">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+</form>
+<form id="delete-form" method="post" action="/admin/posts/{{.PostID}}/delete"
+      data-confirm-submit="Hapus artikel ini secara permanen? Tindakan ini tidak bisa dibatalkan.">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+</form>
+<form id="rev-form" method="post" data-confirm-submit="Pulihkan isi revisi ini? Isi saat ini diganti dan tercatat sebagai revisi baru.">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+</form>
+{{end}}
+
+<script src="/static/js/taxonomy.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/js/block-editor.js?v={{.AssetVersion}}" defer></script>
+{{end}}

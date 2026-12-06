@@ -26,12 +26,12 @@ func TestRangeDays(t *testing.T) {
 
 func TestSlugify(t *testing.T) {
 	tests := map[string]string{
-		"Halo Dunia":           "halo-dunia",
-		"  Tes -- Slug!!  ":    "tes-slug",
-		"Café 2026":            "caf-2026",
-		"!!!":                  "draf",
-		"":                     "draf",
-		"A  B   C":             "a-b-c",
+		"Halo Dunia":        "halo-dunia",
+		"  Tes -- Slug!!  ": "tes-slug",
+		"Café 2026":         "caf-2026",
+		"!!!":               "draf",
+		"":                  "draf",
+		"A  B   C":          "a-b-c",
 	}
 	for in, want := range tests {
 		if got := slugify(in); got != want {

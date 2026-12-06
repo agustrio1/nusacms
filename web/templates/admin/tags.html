@@ -1,0 +1,151 @@
+{{define "content"}}
+<div class="grid gap-6 lg:grid-cols-5">
+
+  <section class="card self-start lg:col-span-2">
+    <div class="card-header">
+      <h3 class="card-title">{{if .EditID}}Ubah tag{{else}}Tambah tag{{end}}</h3>
+      {{if .EditID}}<a class="btn btn-ghost btn-sm" href="/admin/tags">Batal</a>{{end}}
+    </div>
+
+    <form method="post" novalidate data-seo-form data-seo-path="tag"
+          action="{{if .EditID}}/admin/tags/{{.EditID}}{{else}}/admin/tags{{end}}">
+      <div class="card-body space-y-4">
+        {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+        <div>
+          <label class="label" for="t-name">Nama</label>
+          <input id="t-name" name="name" class="input" maxlength="60" required
+                 value="{{.Form.Name}}" data-f="name">
+        </div>
+
+        <div>
+          <label class="label" for="t-slug">Slug</label>
+          <div class="flex">
+            <span class="inline-flex items-center rounded-l-md border border-r-0 border-border px-3 text-sm text-foreground-muted">/tag/</span>
+            <input id="t-slug" name="slug" class="input rounded-l-none"
+                   value="{{.Form.Slug}}" placeholder="otomatis dari nama" data-f="slug">
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="t-desc">Deskripsi</label>
+          <textarea id="t-desc" name="description" rows="3" class="textarea" maxlength="1000"
+                    data-f="desc">{{.Form.Description}}</textarea>
+        </div>
+
+        <div class="space-y-4 border-t border-border pt-4">
+          <div>
+            <h4 class="text-sm font-semibold">SEO</h4>
+            <p class="text-xs text-foreground-subtle">Atur tampilan tag ini di hasil pencarian Google.</p>
+          </div>
+
+          <div class="rounded-md border border-border p-3" aria-label="Pratinjau hasil Google">
+            <p class="text-xs text-foreground-subtle">Pratinjau hasil Google</p>
+            <p class="mt-2 truncate text-xs text-foreground-muted" data-pv="url">/tag/{{.Form.Slug}}</p>
+            <p class="mt-0.5 text-lg leading-snug text-brand" data-pv="title">{{if .Form.SEOTitle}}{{.Form.SEOTitle}}{{else}}{{.Form.Name}}{{end}}</p>
+            <p class="mt-0.5 text-sm text-foreground-muted" data-pv="desc">{{if .Form.SEODesc}}{{.Form.SEODesc}}{{else}}{{.Form.Description}}{{end}}</p>
+          </div>
+
+          <div>
+            <label class="label" for="t-st">Judul SEO</label>
+            <input id="t-st" name="seo_title" class="input" maxlength="200"
+                   value="{{.Form.SEOTitle}}" placeholder="Kosong = pakai nama tag" data-f="seo-title">
+            <div class="mt-2" data-meter="title" data-min="30" data-max="60"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 60</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="t-sd">Meta deskripsi</label>
+            <textarea id="t-sd" name="seo_description" rows="3" class="textarea" maxlength="320"
+                      data-f="seo-desc">{{.Form.SEODesc}}</textarea>
+            <div class="mt-2" data-meter="desc" data-min="120" data-max="156"
+                 data-ok="bg-success" data-warn="bg-warning" data-bad="bg-danger">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border"><div class="h-full w-0 rounded-full" data-bar></div></div>
+              <div class="mt-1 flex justify-between gap-2 text-xs text-foreground-subtle">
+                <span data-status>Belum diisi</span><span class="tabular-nums" data-count>0 / 156</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="t-cu">URL kanonis</label>
+            <input id="t-cu" name="canonical_url" class="input" value="{{.Form.Canonical}}" placeholder="https://">
+            <p class="mt-1 text-xs text-foreground-subtle">Isi hanya jika halaman ini duplikat dari URL lain.</p>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full">{{if .EditID}}Simpan perubahan{{else}}Tambah tag{{end}}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card lg:col-span-3">
+    <div class="card-header">
+      <h3 class="card-title">Semua tag</h3>
+      <input type="search" name="q" value="{{.Q}}" class="input w-44 sm:w-56" placeholder="Cari tag…" aria-label="Cari tag"
+             hx-get="/admin/tags" hx-trigger="input changed delay:300ms, search"
+             hx-target="#tag-list" hx-push-url="true">
+    </div>
+    {{if .Notice}}<div class="alert alert-success m-4" role="status">{{.Notice}}</div>{{end}}
+    <div id="tag-list">{{template "tag-list" .}}</div>
+  </section>
+</div>
+
+<script src="/static/js/taxonomy.js?v={{.AssetVersion}}" defer></script>
+{{end}}
+
+
+{{define "tag-list"}}
+{{if .List.Items}}
+<div class="table-wrap rounded-none border-0">
+  <table class="data-table">
+    <thead><tr>
+      <th scope="col">Nama</th>
+      <th scope="col">Artikel</th>
+      <th scope="col">SEO</th>
+      <th scope="col"><span class="sr-only">Aksi</span></th>
+    </tr></thead>
+    <tbody>
+      {{range .List.Items}}
+      <tr>
+        <td>
+          <span class="block font-medium">{{.Name}}{{if eq .ID $.EditID}} <span class="badge badge-info">Diedit</span>{{end}}</span>
+          <code class="text-xs text-foreground-subtle">/tag/{{.Slug}}</code>
+        </td>
+        <td class="tabular-nums">{{.PostCount}}</td>
+        <td>
+          {{if and .SEO.Title .SEO.Description}}<span class="badge badge-success">Lengkap</span>{{else}}<span class="badge badge-warning">Belum lengkap</span>{{end}}
+        </td>
+        <td class="whitespace-nowrap text-right">
+          <a class="btn btn-ghost btn-sm" href="/admin/tags/{{.ID}}/edit">Ubah</a>
+          <form method="post" action="/admin/tags/{{.ID}}/delete" class="inline"
+                data-confirm-submit="Hapus tag ini?">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <button type="submit" class="btn btn-ghost btn-sm text-danger">Hapus</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{if or .Prev .Next}}
+<div class="pagination p-4" role="navigation" aria-label="Halaman">
+  {{if .Prev}}<a class="page-link" href="/admin/tags?q={{.Q}}&page={{.Prev}}">‹ Sebelumnya</a>{{end}}
+  <span class="page-link" aria-current="page">{{.List.Page}}</span>
+  {{if .Next}}<a class="page-link" href="/admin/tags?q={{.Q}}&page={{.Next}}">Berikutnya ›</a>{{end}}
+</div>
+{{end}}
+{{else}}
+<div class="empty-state">
+  <p class="empty-state-title">Tidak ada tag</p>
+  <p class="empty-state-text">Tag baru juga dibuat otomatis saat menulis artikel.</p>
+</div>
+{{end}}
+{{end}}
