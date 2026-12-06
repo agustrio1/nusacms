@@ -1,17 +1,29 @@
+# Environment and secrets
 .env
+.env.*
+!.env.example
+
+# Node dependencies
+node_modules/
+
+# Logs and temporary files
 *.log
 *.tmp
 
+# Build outputs
 /bin/
 /build/
 /dist/
 
+# User uploads
 web/static/uploads/*
 !web/static/uploads/.gitkeep
 
+# Database files
 *.db
 *.sqlite
 
+# IDE and OS
 .DS_Store
 .idea/
 .vscode/

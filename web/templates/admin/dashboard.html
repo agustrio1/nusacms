@@ -1,0 +1,309 @@
+{{define "content"}}
+<div class="space-y-6">
+
+  <div id="overview" class="space-y-4">{{template "overview" .}}</div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+
+    <div class="space-y-6 lg:col-span-2">
+
+      {{if .Can.QuickDraft}}
+      <section class="card">
+        <div class="card-header"><h3 class="card-title">Draf cepat</h3></div>
+        <div class="card-body" id="quick-draft">{{template "quick-draft" .}}</div>
+      </section>
+      {{end}}
+
+      {{if or .Can.Posts .Can.OwnPosts}}
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Artikel terbaru</h3>
+          <a class="btn btn-ghost btn-sm" href="/admin/posts">Lihat semua</a>
+        </div>
+        <div id="recent-posts" hx-get="/admin/dashboard/recent-posts" hx-trigger="draft-created from:body" hx-swap="innerHTML">{{template "recent-posts" .}}</div>
+      </section>
+      {{end}}
+
+      {{if .Can.Posts}}
+      <section class="card">
+        <div class="card-header"><h3 class="card-title">Aktivitas terbaru</h3></div>
+        {{if .ActivityFailed}}
+        <p class="px-5 py-6 text-sm text-danger">Gagal memuat aktivitas.</p>
+        {{else if .Activity}}
+        <ul class="divide-y divide-border">
+          {{range .Activity}}
+          <li class="flex items-start justify-between gap-3 px-5 py-3 text-sm">
+            <span class="min-w-0">{{.Text}}</span>
+            <span class="shrink-0 text-xs text-foreground-subtle">{{.When}}</span>
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <div class="empty-state">
+          <p class="empty-state-title">Belum ada aktivitas</p>
+          <p class="empty-state-text">Artikel, halaman, dan komentar baru akan muncul di sini.</p>
+        </div>
+        {{end}}
+      </section>
+      {{end}}
+
+      {{if .Can.Audit}}
+      <section class="card">
+        <div class="card-header"><h3 class="card-title">Peristiwa audit terbaru</h3>
+          <a class="btn btn-ghost btn-sm" href="/admin/audit-logs">Lihat semua</a>
+        </div>
+        {{if .AuditFailed}}
+        <p class="px-5 py-6 text-sm text-danger">Gagal memuat log audit.</p>
+        {{else if .Audit}}
+        <div class="table-wrap rounded-none border-0">
+          <table class="data-table">
+            <thead>
+              <tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Objek</th></tr>
+            </thead>
+            <tbody>
+              {{range .Audit}}
+              <tr>
+                <td class="whitespace-nowrap">{{.When}}</td>
+                <td>{{.Actor}}</td>
+                <td><code class="text-xs">{{.Action}}</code></td>
+                <td class="text-foreground-muted">{{.Entity}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{else}}
+        <div class="empty-state">
+          <p class="empty-state-title">Belum ada peristiwa audit</p>
+          <p class="empty-state-text">Pencatatan audit aktif mulai Phase 12.</p>
+        </div>
+        {{end}}
+      </section>
+      {{end}}
+
+    </div>
+
+    <div class="space-y-6">
+
+      {{if .QuickActions}}
+      <section class="card">
+        <div class="card-header"><h3 class="card-title">Aksi cepat</h3></div>
+        <div class="card-body grid gap-2">
+          {{range .QuickActions}}
+          <a class="btn btn-secondary justify-between" href="{{.Path}}">
+            <span>{{.Label}}</span>
+            {{if .Badge}}<span class="badge badge-warning">{{.Badge}}</span>{{end}}
+          </a>
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+
+      <section class="card">
+        <div class="card-header"><h3 class="card-title">Login terakhir</h3></div>
+        <div class="card-body space-y-2 text-sm">
+          {{if .LoginFailed}}
+          <p class="text-danger">Gagal memuat riwayat login.</p>
+          {{else}}
+          {{if .Login.HasPrevious}}
+          <p>Login sebelumnya <span class="font-medium">{{.Login.PreviousWhen}}</span>{{if .Login.PreviousIP}} dari <code class="text-xs">{{.Login.PreviousIP}}</code>{{end}}.</p>
+          {{else}}
+          <p class="text-foreground-muted">Belum ada riwayat login sebelumnya.</p>
+          {{end}}
+          {{if gt .Login.Failed 0}}
+          <p class="alert alert-warning">{{.Login.Failed}} percobaan login gagal dalam 7 hari terakhir.</p>
+          {{else}}
+          <p class="text-foreground-muted">Tidak ada percobaan login gagal dalam 7 hari terakhir.</p>
+          {{end}}
+          {{end}}
+        </div>
+      </section>
+
+      {{if .Can.Health}}
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Kesehatan sistem</h3>
+          <button type="button" class="btn btn-ghost btn-sm" hx-get="/admin/dashboard/health" hx-target="#health" hx-swap="innerHTML">Segarkan</button>
+        </div>
+        <div id="health" hx-get="/admin/dashboard/health" hx-trigger="every 60s" hx-swap="innerHTML">{{template "health" .}}</div>
+      </section>
+      {{end}}
+
+      {{if .Can.Themes}}
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Tema aktif</h3>
+          <a class="btn btn-ghost btn-sm" href="/admin/themes">Kelola</a>
+        </div>
+        <div class="card-body text-sm">
+          {{if .ThemeFailed}}
+          <p class="text-danger">Gagal memuat tema.</p>
+          {{else if .Theme.Found}}
+          <p class="font-medium">{{.Theme.Name}} <span class="text-foreground-muted">{{.Theme.Version}}</span></p>
+          {{if .Theme.Author}}<p class="text-foreground-muted">oleh {{.Theme.Author}}</p>{{end}}
+          {{else}}
+          <p class="text-foreground-muted">Belum ada tema aktif. Tema dikelola mulai Phase 9.</p>
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+
+      {{if .Can.Plugins}}
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Plugin aktif</h3>
+          <a class="btn btn-ghost btn-sm" href="/admin/plugins">Kelola</a>
+        </div>
+        <div class="card-body text-sm">
+          {{if .PluginsFailed}}
+          <p class="text-danger">Gagal memuat plugin.</p>
+          {{else if gt .Plugins.Active 0}}
+          <p class="text-2xl font-semibold tabular-nums">{{.Plugins.Active}}</p>
+          <ul class="mt-2 space-y-0.5 text-foreground-muted">
+            {{range .Plugins.Names}}<li class="truncate">{{.}}</li>{{end}}
+          </ul>
+          {{if gt .Plugins.Errors 0}}<p class="mt-2 text-warning">{{.Plugins.Errors}} plugin bermasalah.</p>{{end}}
+          {{else}}
+          <p class="text-foreground-muted">Belum ada plugin aktif.</p>
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+
+    </div>
+  </div>
+</div>
+{{end}}
+
+
+{{define "overview"}}
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <h2 class="text-base font-semibold">Ringkasan</h2>
+  <div class="flex items-center gap-3">
+    <span class="spinner htmx-indicator text-foreground-muted" id="overview-spinner" aria-hidden="true"></span>
+    <div class="pagination" role="group" aria-label="Rentang tanggal">
+      {{range .Ranges}}
+      <a class="page-link" href="/admin/dashboard?range={{.Value}}"
+         hx-get="/admin/dashboard/overview?range={{.Value}}" hx-target="#overview"
+         hx-push-url="/admin/dashboard?range={{.Value}}" hx-indicator="#overview-spinner"
+         {{if .Active}}aria-current="page"{{end}}>{{.Label}}</a>
+      {{end}}
+    </div>
+  </div>
+</div>
+
+{{if .OverviewFailed}}
+<div class="alert alert-danger" role="alert">Gagal memuat statistik. Coba segarkan halaman.</div>
+{{else}}
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+  {{range .Cards}}
+  <div class="card p-4{{if .Disabled}} opacity-70{{end}}">
+    {{if .Href}}<a href="{{.Href}}" class="stat-label hover:underline">{{.Label}}</a>{{else}}<p class="stat-label">{{.Label}}</p>{{end}}
+    <p class="stat-value{{if .Warn}} text-warning{{end}}">{{.Value}}</p>
+    {{if .Note}}<p class="mt-1 text-xs text-foreground-subtle">{{.Note}}</p>{{end}}
+  </div>
+  {{end}}
+</div>
+
+{{if or .Can.Posts .Can.Comments}}
+<section class="card" aria-labelledby="chart-title">
+  <div class="card-header">
+    <h3 id="chart-title" class="card-title">Aktivitas konten</h3>
+    <div class="flex items-center gap-4 text-xs text-foreground-muted">
+      {{if .Chart.ShowPosts}}<span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand"></span>Artikel baru</span>{{end}}
+      {{if .Chart.ShowComments}}<span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-warning"></span>Komentar baru</span>{{end}}
+    </div>
+  </div>
+  <div class="card-body">
+    {{if .Chart.Empty}}
+    <div class="empty-state">
+      <p class="empty-state-title">Belum ada aktivitas</p>
+      <p class="empty-state-text">Artikel dan komentar baru pada periode ini akan tampil di grafik.</p>
+    </div>
+    {{else}}
+    <svg viewBox="0 0 640 200" class="h-auto w-full" role="img" aria-label="{{.Chart.Summary}}">
+      {{range .Chart.Grid}}
+      <line x1="32" x2="632" y1="{{.Y}}" y2="{{.Y}}" class="stroke-border" stroke-width="1"/>
+      <text x="26" y="{{.TextY}}" text-anchor="end" class="fill-foreground-subtle text-[10px]">{{.Label}}</text>
+      {{end}}
+      {{range .Chart.Bars}}
+      <rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" rx="1" class="{{if eq .Series "posts"}}fill-brand{{else}}fill-warning{{end}}"><title>{{.Tip}}</title></rect>
+      {{end}}
+      {{range .Chart.XLabels}}
+      <text x="{{.X}}" y="196" text-anchor="middle" class="fill-foreground-subtle text-[10px]">{{.Label}}</text>
+      {{end}}
+    </svg>
+    <p class="sr-only">{{.Chart.Summary}}</p>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+{{end}}
+
+
+{{define "recent-posts"}}
+{{if .RecentPostsFailed}}
+<p class="px-5 py-6 text-sm text-danger">Gagal memuat artikel terbaru.</p>
+{{else if .RecentPosts}}
+<ul class="divide-y divide-border">
+  {{range .RecentPosts}}
+  <li class="flex items-center justify-between gap-3 px-5 py-3">
+    <div class="min-w-0">
+      <p class="truncate text-sm font-medium">{{.Title}}</p>
+      <p class="text-xs text-foreground-subtle">{{.Author}} · {{.When}}</p>
+    </div>
+    <span class="badge {{if eq .Tone "success"}}badge-success{{else if eq .Tone "warning"}}badge-warning{{else if eq .Tone "info"}}badge-info{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<div class="empty-state">
+  <p class="empty-state-title">Belum ada artikel</p>
+  <p class="empty-state-text">Artikel yang ditulis akan muncul di sini.</p>
+</div>
+{{end}}
+{{end}}
+
+
+{{define "quick-draft"}}
+<form method="post" action="/admin/dashboard/quick-draft" class="space-y-3" novalidate
+      hx-post="/admin/dashboard/quick-draft" hx-target="#quick-draft" hx-swap="innerHTML">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  {{if .Draft.Saved}}<div class="alert alert-success" role="status">Draf “{{.Draft.SavedTitle}}” tersimpan. <a class="underline" href="/admin/posts">Lihat artikel</a></div>{{end}}
+  {{if .Draft.Error}}<div class="alert alert-danger" role="alert">{{.Draft.Error}}</div>{{end}}
+  <div>
+    <label class="label" for="qd-title">Judul</label>
+    <input id="qd-title" name="title" type="text" class="input" maxlength="200" value="{{.Draft.Title}}" required {{if .Draft.Errors.title}}aria-invalid="true"{{end}}>
+    {{with .Draft.Errors.title}}<p class="field-error">{{.}}</p>{{end}}
+  </div>
+  <div>
+    <label class="label" for="qd-note">Catatan singkat</label>
+    <textarea id="qd-note" name="note" rows="3" class="textarea" maxlength="500" {{if .Draft.Errors.note}}aria-invalid="true"{{end}}>{{.Draft.Note}}</textarea>
+    {{with .Draft.Errors.note}}<p class="field-error">{{.}}</p>{{end}}
+  </div>
+  <button type="submit" class="btn btn-primary btn-sm">
+    Simpan draf <span class="spinner htmx-indicator" aria-hidden="true"></span>
+  </button>
+</form>
+{{end}}
+
+
+{{define "health"}}
+{{if .HealthFailed}}
+<p class="px-5 py-6 text-sm text-danger">Gagal memuat kesehatan sistem.</p>
+{{else}}
+<div class="flex items-center justify-between gap-3 border-b border-border px-5 py-3 text-sm">
+  <span class="text-foreground-muted">Status</span>
+  <span class="badge {{if eq .Health.StatusTone "success"}}badge-success{{else}}badge-warning{{end}}">{{.Health.StatusLabel}}</span>
+</div>
+<dl class="divide-y divide-border text-sm">
+  {{range .Health.Rows}}
+  <div class="flex items-center justify-between gap-3 px-5 py-2.5">
+    <dt class="text-foreground-muted">{{.Label}}</dt>
+    <dd class="text-right font-medium{{if eq .Tone "danger"}} text-danger{{else if eq .Tone "warning"}} text-warning{{end}}">{{.Value}}</dd>
+  </div>
+  {{end}}
+</dl>
+{{end}}
+{{end}}

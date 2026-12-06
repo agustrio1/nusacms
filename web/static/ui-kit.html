@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NusaCMS UI Kit</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/theme-init.js"></script>
+  <script src="js/admin.js" defer></script>
+  <script src="js/alpine.min.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Lewati ke konten</a>
+
+  <main id="main" class="mx-auto max-w-4xl space-y-8 p-4 sm:p-8">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="#">Dashboard</a><span>/</span><span>UI Kit</span>
+        </nav>
+        <h1 class="page-title">NusaCMS UI Kit</h1>
+      </div>
+
+      <div class="flex gap-2" x-data="themeToggle">
+        <button type="button" class="btn btn-secondary" @click="setLight">Terang</button>
+        <button type="button" class="btn btn-secondary" @click="setDark">Gelap</button>
+        <button type="button" class="btn btn-secondary" @click="setSystem">Sistem</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Tombol</h2></div>
+      <div class="card-body flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary">Primary</button>
+        <button type="button" class="btn btn-secondary">Secondary</button>
+        <button type="button" class="btn btn-danger">Hapus</button>
+        <button type="button" class="btn btn-ghost">Ghost</button>
+        <button type="button" class="btn btn-primary btn-sm">Kecil</button>
+        <button type="button" class="btn btn-primary" disabled>Nonaktif</button>
+        <button type="button" class="btn btn-secondary" data-tooltip="Contoh tooltip">Tooltip</button>
+        <button type="button" class="btn btn-primary"><span class="spinner" aria-hidden="true"></span> Memuat</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Form</h2></div>
+      <div class="card-body grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="f-title">Judul</label>
+          <input id="f-title" class="input" type="text" placeholder="Judul artikel">
+          <p class="hint">Maksimal 200 karakter.</p>
+        </div>
+        <div>
+          <label class="label" for="f-status">Status</label>
+          <select id="f-status" class="select">
+            <option>Draft</option>
+            <option>Published</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="label" for="f-slug">Slug</label>
+          <input id="f-slug" class="input" type="text" value="contoh slug" aria-invalid="true">
+          <p class="field-error">Slug hanya boleh huruf kecil, angka, dan tanda hubung.</p>
+        </div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" checked> Izinkan komentar</label>
+      </div>
+    </section>
+
+    <section class="space-y-3">
+      <div class="alert alert-info">Info: perubahan disimpan otomatis.</div>
+      <div class="alert alert-success">Berhasil: artikel dipublikasikan.</div>
+      <div class="alert alert-warning">Peringatan: ada komentar menunggu moderasi.</div>
+      <div class="alert alert-danger">Gagal: slug sudah dipakai.</div>
+    </section>
+
+    <section class="space-y-3">
+      <div class="tabs" role="tablist">
+        <a class="tab is-active" role="tab" aria-selected="true" href="#">Semua</a>
+        <a class="tab" role="tab" aria-selected="false" href="#">Published</a>
+        <a class="tab" role="tab" aria-selected="false" href="#">Draft</a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Judul</th><th>Penulis</th><th>Status</th><th>Tanggal</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Halo Dunia</td><td>Trio</td><td><span class="badge badge-success">Published</span></td><td>6 Des 2026</td></tr>
+            <tr><td>Catatan Rilis</td><td>Trio</td><td><span class="badge badge-neutral">Draft</span></td><td>5 Des 2026</td></tr>
+            <tr><td>Panduan Tema</td><td>Admin</td><td><span class="badge badge-warning">Pending</span></td><td>4 Des 2026</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="pagination" aria-label="Pagination">
+        <a class="page-link" href="#" aria-disabled="true">Sebelumnya</a>
+        <a class="page-link" href="#" aria-current="page">1</a>
+        <a class="page-link" href="#">2</a>
+        <a class="page-link" href="#">Berikutnya</a>
+      </nav>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Dropdown dan modal</h2></div>
+      <div class="card-body flex flex-wrap items-start gap-3">
+        <div class="relative" x-data="dropdown" @click.outside="close" @keydown.escape="close">
+          <button type="button" class="btn btn-secondary" @click="toggle" :aria-expanded="open">Menu</button>
+          <div class="dropdown-panel" x-show="open" x-cloak>
+            <div class="dropdown-label">Akun</div>
+            <a class="dropdown-item" href="#">Profil</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="#">Keluar</a>
+          </div>
+        </div>
+
+        <div x-data="modal">
+          <button type="button" class="btn btn-primary" @click="show">Buka modal</button>
+          <div class="modal-backdrop" x-show="open" x-cloak @keydown.escape.window="hide" @click.self="hide">
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+              <div class="modal-header"><h3 id="modal-title" class="card-title">Hapus artikel?</h3></div>
+              <div class="modal-body">Artikel akan dipindahkan ke trash dan bisa dipulihkan.</div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @click="hide">Batal</button>
+                <button type="button" class="btn btn-danger" @click="hide">Hapus</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="empty-state">
+        <p class="empty-state-title">Belum ada komentar</p>
+        <p class="empty-state-text">Komentar yang masuk akan muncul di sini untuk dimoderasi.</p>
+        <div class="skeleton mt-2 h-4 w-40"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

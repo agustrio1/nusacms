@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{.Title}} · NusaCMS</title>
+<link rel="stylesheet" href="/static/css/app.css?v={{.AssetVersion}}">
+<script src="/static/js/theme-init.js?v={{.AssetVersion}}"></script>
+</head>
+<body class="bg-background text-foreground">
+<main class="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-6 p-4 sm:p-6">
+  <div class="text-center">
+    <span class="mx-auto grid size-12 place-items-center rounded-xl bg-brand text-xl font-bold text-brand-foreground" aria-hidden="true">N</span>
+    <h1 class="mt-3 text-2xl font-semibold">NusaCMS</h1>
+  </div>
+  {{template "content" .}}
+</main>
+</body>
+</html>

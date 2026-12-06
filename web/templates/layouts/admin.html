@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{{.CSRFToken}}">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0}'>
+<title>{{.Title}} · NusaCMS</title>
+<link rel="stylesheet" href="/static/css/app.css?v={{.AssetVersion}}">
+<script src="/static/js/theme-init.js?v={{.AssetVersion}}"></script>
+<script src="/static/js/admin.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/js/alpine.min.js?v={{.AssetVersion}}" defer></script>
+<script src="/static/js/htmx.min.js?v={{.AssetVersion}}" defer></script>
+</head>
+<body class="bg-background text-foreground">
+<a href="#main" class="skip-link">Lewati ke konten</a>
+
+<div class="flex min-h-screen" x-data="adminShell" @keydown.escape.window="closeMobile">
+  <div class="fixed inset-0 z-30 bg-black/50 lg:hidden" x-show="mobileOpen" x-cloak @click="closeMobile" aria-hidden="true"></div>
+
+  {{template "sidebar" .}}
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    {{template "header" .}}
+
+    <main id="main" class="flex-1 p-4 sm:p-6" tabindex="-1">
+      <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            {{range .Crumbs}}<a href="{{.URL}}">{{.Label}}</a><span aria-hidden="true">/</span>{{end}}
+            <span aria-current="page">{{.Title}}</span>
+          </nav>
+          <h1 class="page-title mt-1">{{.Title}}</h1>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          {{block "actions" .}}{{end}}
+        </div>
+      </div>
+
+      {{template "content" .}}
+    </main>
+
+    <footer class="border-t border-border px-4 py-3 text-xs text-foreground-subtle sm:px-6">
+      NusaCMS {{.Version}}
+    </footer>
+  </div>
+</div>
+</body>
+</html>

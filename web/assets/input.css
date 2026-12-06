@@ -1,0 +1,439 @@
+@import "tailwindcss" source(none);
+
+/* Only these paths are scanned for class names. */
+@source "../templates";
+@source "../handlers";
+@source "../../internal";
+
+/* Dark mode is toggled by the "dark" class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* ------------------------------------------------------------------ */
+
+:root {
+  color-scheme: light;
+
+  --background: #f0f0f1;
+  --surface: #ffffff;
+  --surface-muted: #f6f7f7;
+  --surface-hover: #f0f6fc;
+  --border: #dcdcde;
+  --border-strong: #c3c4c7;
+
+  --foreground: #1d2327;
+  --foreground-muted: #50575e;
+  --foreground-subtle: #6c7278;
+
+  --brand: #2271b1;
+  --brand-hover: #135e96;
+  --brand-foreground: #ffffff;
+  --brand-soft: #e5f1fa;
+  --brand-text: #135e96;
+
+  --success: #1a7f37;
+  --success-soft: #dcf5e3;
+  --warning: #7d5200;
+  --warning-soft: #fcf1d0;
+  --danger: #cc1818;
+  --danger-soft: #fce3e3;
+  --danger-foreground: #ffffff;
+  --info: #0a68b4;
+  --info-soft: #e0eefb;
+
+  --sidebar: #1d2327;
+  --sidebar-hover: #2c3338;
+  --sidebar-active: #2271b1;
+  --sidebar-foreground: #c3c4c7;
+  --sidebar-foreground-active: #ffffff;
+  --sidebar-border: #3c434a;
+
+  --focus-ring: #2271b1;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #101214;
+  --surface: #1a1d21;
+  --surface-muted: #202428;
+  --surface-hover: #262b30;
+  --border: #2f353b;
+  --border-strong: #454c54;
+
+  --foreground: #e8eaed;
+  --foreground-muted: #aab0b8;
+  --foreground-subtle: #8b939c;
+
+  --brand: #4f94d4;
+  --brand-hover: #72aee3;
+  --brand-foreground: #0b1620;
+  --brand-soft: #172c3f;
+  --brand-text: #8ec1ef;
+
+  --success: #3fb950;
+  --success-soft: #12261a;
+  --warning: #d29922;
+  --warning-soft: #2d2410;
+  --danger: #f85149;
+  --danger-soft: #3a1618;
+  --danger-foreground: #1a0707;
+  --info: #58a6ff;
+  --info-soft: #12243a;
+
+  --sidebar: #14171a;
+  --sidebar-hover: #1f2428;
+  --sidebar-active: #2a5f93;
+  --sidebar-foreground: #aab0b8;
+  --sidebar-foreground-active: #ffffff;
+  --sidebar-border: #2a3036;
+
+  --focus-ring: #72aee3;
+}
+
+/* "inline" makes utilities read the variables directly, so switching the
+   .dark class re-themes everything at runtime. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-subtle: var(--foreground-subtle);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-foreground-active: var(--sidebar-foreground-active);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif, "Noto Color Emoji";
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-popover: 0 10px 30px -10px rgb(0 0 0 / 0.3);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--border);
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  [x-cloak] {
+    display: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::after,
+    ::before {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  /* Accessibility */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-2 focus:text-brand-foreground;
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-3.5 py-2 text-sm leading-5 font-medium transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand text-brand-foreground hover:bg-brand-hover;
+  }
+  .btn-secondary {
+    @apply border-border-strong bg-surface text-foreground hover:bg-surface-muted;
+  }
+  .btn-danger {
+    @apply bg-danger text-danger-foreground hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply text-foreground-muted hover:bg-surface-muted hover:text-foreground;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .btn-lg {
+    @apply px-5 py-2.5 text-base;
+  }
+  .btn-icon {
+    @apply p-2;
+  }
+
+  /* Forms */
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-foreground;
+  }
+  .hint {
+    @apply mt-1 text-xs text-foreground-subtle;
+  }
+  .field-error {
+    @apply mt-1 text-xs text-danger;
+  }
+  .input,
+  .select,
+  .textarea {
+    @apply block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-foreground-subtle focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-60;
+  }
+  .select {
+    @apply pr-8;
+  }
+  .input[aria-invalid="true"],
+  .select[aria-invalid="true"],
+  .textarea[aria-invalid="true"] {
+    @apply border-danger focus:border-danger focus:ring-danger/30;
+  }
+  .checkbox {
+    @apply size-4 rounded border-border-strong accent-brand;
+  }
+
+  /* Cards */
+  .card {
+    @apply rounded-lg border border-border bg-surface shadow-card;
+  }
+  .card-header {
+    @apply flex items-center justify-between gap-3 border-b border-border px-5 py-4;
+  }
+  .card-title {
+    @apply text-base font-semibold text-foreground;
+  }
+  .card-body {
+    @apply p-5;
+  }
+  .card-footer {
+    @apply border-t border-border px-5 py-3;
+  }
+
+  /* Dashboard stat blocks */
+  .stat-label {
+    @apply text-sm font-medium text-foreground-muted;
+  }
+  .stat-value {
+    @apply mt-1 text-3xl font-semibold text-foreground tabular-nums;
+  }
+
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge-neutral {
+    @apply bg-surface-muted text-foreground-muted ring-1 ring-border ring-inset;
+  }
+  .badge-brand {
+    @apply bg-brand-soft text-brand-text;
+  }
+  .badge-success {
+    @apply bg-success-soft text-success;
+  }
+  .badge-warning {
+    @apply bg-warning-soft text-warning;
+  }
+  .badge-danger {
+    @apply bg-danger-soft text-danger;
+  }
+  .badge-info {
+    @apply bg-info-soft text-info;
+  }
+
+  /* Alerts */
+  .alert {
+    @apply flex gap-3 rounded-md border px-4 py-3 text-sm;
+  }
+  .alert-info {
+    @apply border-info/30 bg-info-soft text-info;
+  }
+  .alert-success {
+    @apply border-success/30 bg-success-soft text-success;
+  }
+  .alert-warning {
+    @apply border-warning/30 bg-warning-soft text-warning;
+  }
+  .alert-danger {
+    @apply border-danger/30 bg-danger-soft text-danger;
+  }
+
+  /* Tables ("table" is a Tailwind utility, so this is data-table) */
+  .table-wrap {
+    @apply overflow-x-auto rounded-lg border border-border bg-surface;
+  }
+  .data-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .data-table thead {
+    @apply bg-surface-muted;
+  }
+  .data-table th {
+    @apply px-4 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-foreground-muted uppercase;
+  }
+  .data-table td {
+    @apply px-4 py-3 align-middle text-foreground;
+  }
+  .data-table tbody tr {
+    @apply border-t border-border transition-colors hover:bg-surface-hover;
+  }
+
+  /* Tabs */
+  .tabs {
+    @apply flex gap-1 overflow-x-auto border-b border-border;
+  }
+  .tab {
+    @apply -mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-medium whitespace-nowrap text-foreground-muted transition-colors hover:text-foreground;
+  }
+  .tab[aria-selected="true"],
+  .tab.is-active {
+    @apply border-brand text-brand-text;
+  }
+
+  /* Pagination */
+  .pagination {
+    @apply flex flex-wrap items-center gap-1;
+  }
+  .page-link {
+    @apply inline-flex min-w-9 items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground-muted transition-colors hover:bg-surface-muted hover:text-foreground;
+  }
+  .page-link[aria-current="page"] {
+    @apply border-brand bg-brand text-brand-foreground hover:bg-brand-hover hover:text-brand-foreground;
+  }
+  .page-link[aria-disabled="true"] {
+    @apply pointer-events-none opacity-50;
+  }
+
+  /* Dropdown */
+  .dropdown-panel {
+    @apply absolute z-40 mt-2 min-w-48 rounded-lg border border-border bg-surface py-1 shadow-popover;
+  }
+  .dropdown-label {
+    @apply px-3.5 py-1.5 text-xs font-semibold tracking-wide text-foreground-subtle uppercase;
+  }
+  .dropdown-item {
+    @apply flex w-full items-center gap-2 px-3.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface-muted;
+  }
+  .dropdown-divider {
+    @apply my-1 border-t border-border;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    @apply fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center;
+  }
+  .modal {
+    @apply w-full max-w-lg rounded-xl border border-border bg-surface shadow-popover;
+  }
+  .modal-header {
+    @apply flex items-center justify-between gap-3 border-b border-border px-5 py-4;
+  }
+  .modal-body {
+    @apply px-5 py-4 text-sm text-foreground;
+  }
+  .modal-footer {
+    @apply flex justify-end gap-2 border-t border-border px-5 py-4;
+  }
+
+  /* Empty and loading states */
+  .empty-state {
+    @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center;
+  }
+  .empty-state-title {
+    @apply text-base font-semibold text-foreground;
+  }
+  .empty-state-text {
+    @apply max-w-sm text-sm text-foreground-muted;
+  }
+  .spinner {
+    @apply inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-md bg-surface-muted;
+  }
+
+  /* HTMX indicators. htmx's built-in indicator style is turned off in the
+     page (it injects inline CSS, which the CSP blocks), so it lives here. */
+  .htmx-indicator {
+    @apply opacity-0 transition-opacity;
+  }
+  .htmx-request .htmx-indicator,
+  .htmx-request.htmx-indicator {
+    @apply opacity-100;
+  }
+
+  /* CSS-only tooltip: <button data-tooltip="Text"> */
+  [data-tooltip] {
+    @apply relative;
+  }
+  [data-tooltip]::after {
+    content: attr(data-tooltip);
+    @apply pointer-events-none absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-xs whitespace-nowrap text-surface opacity-0 transition-opacity;
+  }
+  [data-tooltip]:hover::after,
+  [data-tooltip]:focus-visible::after {
+    @apply opacity-100;
+  }
+
+  /* Admin shell pieces (used by the layout in 5B) */
+  .sidebar-link {
+    @apply flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground-active;
+  }
+  .sidebar-link[aria-current="page"] {
+    @apply bg-sidebar-active text-sidebar-foreground-active;
+  }
+  .sidebar-heading {
+    @apply px-3 pt-4 pb-1 text-xs font-semibold tracking-wider text-sidebar-foreground/60 uppercase;
+  }
+  .page-title {
+    @apply text-xl font-semibold tracking-tight text-foreground sm:text-2xl;
+  }
+  .breadcrumb {
+    @apply flex flex-wrap items-center gap-1.5 text-sm text-foreground-muted;
+  }
+  .breadcrumb a {
+    @apply hover:text-foreground hover:underline;
+  }
+}

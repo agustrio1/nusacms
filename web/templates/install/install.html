@@ -1,0 +1,77 @@
+{{define "content"}}
+<form method="post" action="/install" class="card" novalidate>
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Selamat datang di NusaCMS</h2>
+      <p class="mt-1 text-sm text-foreground-muted">Isi data berikut untuk memasang situs Anda. Semuanya bisa diubah nanti.</p>
+    </div>
+  </div>
+
+  <div class="card-body space-y-4">
+    {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
+
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+    {{if .NeedToken}}
+    <div>
+      <label class="label" for="install_token">Kode pemasangan</label>
+      <input id="install_token" name="install_token" type="password" class="input" autocomplete="off" required {{if .Errors.install_token}}aria-invalid="true"{{end}}>
+      <p class="hint">Nilai INSTALL_TOKEN yang diatur di server.</p>
+      {{with .Errors.install_token}}<p class="field-error">{{.}}</p>{{end}}
+    </div>
+    {{end}}
+
+    <div>
+      <label class="label" for="site_title">Judul situs</label>
+      <input id="site_title" name="site_title" type="text" class="input" value="{{.SiteTitle}}" maxlength="100" required autofocus {{if .Errors.site_title}}aria-invalid="true"{{end}}>
+      {{with .Errors.site_title}}<p class="field-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="label" for="username">Username</label>
+        <input id="username" name="username" type="text" class="input" value="{{.Username}}" maxlength="40" autocomplete="username" autocapitalize="none" required {{if .Errors.username}}aria-invalid="true"{{end}}>
+        {{with .Errors.username}}<p class="field-error">{{.}}</p>{{end}}
+      </div>
+      <div>
+        <label class="label" for="display_name">Nama tampilan</label>
+        <input id="display_name" name="display_name" type="text" class="input" value="{{.DisplayName}}" maxlength="100" autocomplete="name" {{if .Errors.display_name}}aria-invalid="true"{{end}}>
+        <p class="hint">Kosongkan untuk memakai username.</p>
+        {{with .Errors.display_name}}<p class="field-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="email">Email</label>
+      <input id="email" name="email" type="text" inputmode="email" class="input" value="{{.Email}}" maxlength="254" autocomplete="email" autocapitalize="none" required {{if .Errors.email}}aria-invalid="true"{{end}}>
+      {{with .Errors.email}}<p class="field-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="label" for="password">Password</label>
+        <input id="password" name="password" type="password" class="input" autocomplete="new-password" minlength="10" maxlength="128" required {{if .Errors.password}}aria-invalid="true"{{end}}>
+        <p class="hint">Minimal 10 karakter.</p>
+        {{with .Errors.password}}<p class="field-error">{{.}}</p>{{end}}
+      </div>
+      <div>
+        <label class="label" for="password_confirm">Ulangi password</label>
+        <input id="password_confirm" name="password_confirm" type="password" class="input" autocomplete="new-password" maxlength="128" required {{if .Errors.password_confirm}}aria-invalid="true"{{end}}>
+        {{with .Errors.password_confirm}}<p class="field-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+
+    <div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="checkbox" name="discourage_search" value="1" {{if .DiscourageSearch}}checked{{end}}>
+        Minta mesin pencari tidak mengindeks situs ini
+      </label>
+      <p class="hint">Cocok selagi situs masih dikerjakan. Bisa diubah nanti di Pengaturan.</p>
+    </div>
+  </div>
+
+  <div class="card-footer">
+    <button type="submit" class="btn btn-primary btn-lg w-full">Pasang NusaCMS</button>
+  </div>
+</form>
+{{end}}

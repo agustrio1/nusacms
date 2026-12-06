@@ -13,9 +13,12 @@ import (
 
 	"nusacms/internal/auth"
 	"nusacms/internal/config"
+	"nusacms/internal/dashboard"
 	"nusacms/internal/database"
 	"nusacms/internal/health"
+	"nusacms/internal/install"
 	"nusacms/internal/middleware"
+	"nusacms/internal/notifications"
 	"nusacms/internal/rbac"
 	"nusacms/internal/security"
 	"nusacms/web"
@@ -76,6 +79,8 @@ func (a *App) routes() (http.Handler, error) {
 	}, a.log)
 
 	rbacSvc := rbac.NewService(rbac.NewPGStore(a.db.Pool()), a.log)
+	installSvc := install.NewService(a.db.Pool(), hasher)
+	dashSvc := dashboard.NewService(a.db.Pool())
 
 	cookies := auth.NewCookieConfig(ac.CookieSecure)
 
@@ -97,7 +102,20 @@ func (a *App) routes() (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("renderer: %w", err)
 	}
+
+	staticCache := "no-cache"
+	if a.cfg.IsProduction() {
+		staticCache = "public, max-age=3600"
+	}
+	static, err := web.StaticHandler(staticCache)
+	if err != nil {
+		return nil, fmt.Errorf("static: %w", err)
+	}
+
 	authH := handlers.NewAuthHandler(authSvc, renderer, cookies, a.log)
+	installH := handlers.NewInstallHandler(installSvc, authSvc, renderer, cookies, config.InstallToken(), config.Version, a.log)
+	adminH := handlers.NewAdminHandler(renderer, rbacSvc, notifications.NewService(a.db.Pool()), config.Version, a.log)
+	dashH := handlers.NewDashboardHandler(adminH, dashSvc)
 	loginLimiter := middleware.NewRateLimiter(ac.LoginRateLimit, time.Minute)
 	clientKey := func(r *http.Request) string { return middleware.ClientIP(r).String() }
 
@@ -116,12 +134,15 @@ func (a *App) routes() (http.Handler, error) {
 		middleware.WriteJSONError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed.")
 	})
 
-	// Health: di luar CSRF dan sesi agar probe tidak menerima cookie.
+	// Health dan aset statis: di luar CSRF dan sesi agar tidak menerima cookie.
 	hh := health.NewHandler(a.db, a.log, config.Version)
 	r.Get("/healthz", hh.Live)
 	r.Get("/readyz", hh.Ready)
+	r.Get("/static/*", static.ServeHTTP)
 
 	r.Group(func(r chi.Router) {
+		// Selama belum ada pengguna, semua halaman diarahkan ke /install.
+		r.Use(middleware.RequireInstalled(installSvc.IsInstalled, a.log))
 		// Batas 1 MiB; rute upload media (Phase 7) memakai batas sendiri.
 		r.Use(middleware.MaxBody(1 << 20))
 		r.Use(csrfMW)
@@ -134,6 +155,9 @@ func (a *App) routes() (http.Handler, error) {
 			_, _ = w.Write([]byte("NusaCMS " + config.Version + " is running\n"))
 		})
 
+		r.Get("/install", installH.Show)
+		r.With(middleware.RateLimit(loginLimiter, clientKey)).Post("/install", installH.Submit)
+
 		r.Get("/login", authH.ShowLogin)
 		r.With(middleware.RateLimit(loginLimiter, clientKey)).Post("/login", authH.Login)
 		r.Post("/logout", authH.Logout)
@@ -141,33 +165,22 @@ func (a *App) routes() (http.Handler, error) {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAuth)
 
-			// Placeholder sampai dashboard dibuat (Phase 5).
 			r.Get("/admin", func(w http.ResponseWriter, r *http.Request) {
-				p := auth.PrincipalFrom(r.Context())
-				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-				_, _ = fmt.Fprintf(w, "Halo, %s\n", p.User.DisplayName)
+				http.Redirect(w, r, "/admin/dashboard", http.StatusSeeOther)
 			})
 
-			// Rute uji RBAC sementara, diganti UI admin di Phase 5.
-			r.With(middleware.RequirePermission(rbac.PermDashboardView, a.log)).
-				Get("/admin/dashboard", func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-					_, _ = w.Write([]byte("Dashboard: akses diizinkan\n"))
-				})
+			// Dashboard dan fragmen HTMX-nya; setiap rute punya cek izin sendiri.
+			dashView := adminH.RequireAny(rbac.PermDashboardView)
+			r.With(dashView).Get("/admin/dashboard", dashH.Show)
+			r.With(dashView).Get("/admin/dashboard/overview", dashH.Overview)
+			r.With(adminH.RequireAny("posts.view", "posts.edit_own")).Get("/admin/dashboard/recent-posts", dashH.RecentPosts)
+			r.With(adminH.RequireAny("system.health")).Get("/admin/dashboard/health", dashH.Health)
+			r.With(adminH.RequireAny("posts.create")).Post("/admin/dashboard/quick-draft", dashH.QuickDraft)
 
-			r.With(middleware.RequirePermission(rbac.PermRolesManage, a.log)).
-				Get("/admin/roles", func(w http.ResponseWriter, r *http.Request) {
-					roles, err := rbacSvc.ListRoles(r.Context(), rbac.AccessFrom(r.Context()))
-					if err != nil {
-						a.log.ErrorContext(r.Context(), "list roles", slog.Any("error", err))
-						http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-						return
-					}
-					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-					for _, role := range roles {
-						_, _ = fmt.Fprintf(w, "%s\t%d anggota\tsistem=%t\n", role.Slug, role.MemberCount, role.IsSystem)
-					}
-				})
+			r.With(adminH.RequireAny(rbac.PermRolesManage)).Get("/admin/roles", adminH.Roles)
+
+			// Menu lain: halaman "segera hadir" yang tetap dilindungi permission.
+			adminH.MountPlaceholders(r)
 		})
 	})
 
