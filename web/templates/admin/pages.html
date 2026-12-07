@@ -1,0 +1,92 @@
+{{define "actions"}}{{if .CanCreate}}<a class="btn btn-primary btn-sm" href="/admin/pages/create">Tambah halaman</a>{{end}}{{end}}
+
+{{define "content"}}
+<section class="card">
+  <div class="card-header">
+    <div class="overflow-x-auto">
+      <nav class="pagination" aria-label="Filter status">
+        {{range .Tabs}}
+        <a class="page-link" href="/admin/pages{{if .Value}}?status={{.Value}}{{end}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}} ({{.Count}})</a>
+        {{end}}
+      </nav>
+    </div>
+  </div>
+
+  {{if .Notice}}<div class="alert alert-success m-4" role="status">{{.Notice}}</div>{{end}}
+
+  <form method="get" action="/admin/pages" class="flex flex-wrap items-center gap-2 px-5 py-3"
+        hx-get="/admin/pages" hx-trigger="input changed delay:300ms from:find input, submit"
+        hx-target="#page-list" hx-push-url="true">
+    <input type="hidden" name="status" value="{{.Status}}">
+    <input type="search" name="q" value="{{.Q}}" class="input w-full sm:w-64" placeholder="Cari judul…" aria-label="Cari halaman">
+  </form>
+
+  <div id="page-list">{{template "page-list" .}}</div>
+</section>
+
+<script src="/static/js/taxonomy.js?v={{.AssetVersion}}" defer></script>
+{{end}}
+
+
+{{define "page-list"}}
+{{if .Rows}}
+{{if .Truncated}}<div class="alert alert-warning m-4" role="status">Hanya {{.Max}} halaman pertama yang ditampilkan. Persempit dengan pencarian atau filter status.</div>{{end}}
+<div class="table-wrap rounded-none border-0">
+  <table class="data-table">
+    <thead><tr>
+      <th scope="col">Judul</th>
+      <th scope="col">Status</th>
+      <th scope="col">Diperbarui</th>
+      <th scope="col"><span class="sr-only">Aksi</span></th>
+    </tr></thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>
+          <span class="{{.Indent}} inline-flex items-center gap-2">
+            {{if gt .Depth 0}}<span class="text-foreground-subtle" aria-hidden="true">└</span>{{end}}
+            <span>
+              <a class="block font-medium hover:underline" href="/admin/pages/{{.ID}}/edit">{{.Title}}</a>
+              <code class="text-xs text-foreground-subtle">/pages/{{.Slug}}</code>
+            </span>
+          </span>
+        </td>
+        <td>
+          <span class="badge {{if eq .Tone "success"}}badge-success{{else if eq .Tone "warning"}}badge-warning{{else if eq .Tone "info"}}badge-info{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>
+        </td>
+        <td class="whitespace-nowrap text-sm text-foreground-muted">{{.Updated}}</td>
+        <td class="whitespace-nowrap text-right">
+          {{if .Trashed}}
+          <form method="post" action="/admin/pages/{{.ID}}/restore" class="inline">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <input type="hidden" name="next" value="list">
+            <button type="submit" class="btn btn-ghost btn-sm">Pulihkan</button>
+          </form>
+          {{if $.CanManage}}
+          <form method="post" action="/admin/pages/{{.ID}}/delete" class="inline"
+                data-confirm-submit="Hapus halaman ini secara permanen? Halaman anaknya dipindahkan ke tingkat atas. Tindakan ini tidak bisa dibatalkan.">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <button type="submit" class="btn btn-ghost btn-sm text-danger">Hapus permanen</button>
+          </form>
+          {{end}}
+          {{else}}
+          <a class="btn btn-ghost btn-sm" href="/admin/pages/{{.ID}}/edit">Ubah</a>
+          <form method="post" action="/admin/pages/{{.ID}}/status" class="inline">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <input type="hidden" name="status" value="trashed">
+            <button type="submit" class="btn btn-ghost btn-sm text-danger">Sampah</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+<div class="empty-state">
+  <p class="empty-state-title">Tidak ada halaman</p>
+  <p class="empty-state-text">{{if .Q}}Tidak ada halaman yang cocok dengan pencarian.{{else}}Halaman yang kamu tulis akan muncul di sini.{{end}}</p>
+</div>
+{{end}}
+{{end}}

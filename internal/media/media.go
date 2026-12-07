@@ -5,6 +5,7 @@ package media
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -15,6 +16,8 @@ const (
 	MaxDimension = 12000
 	// MaxPixels membatasi lebar x tinggi (mencegah decompression bomb).
 	MaxPixels = 50_000_000
+	// MaxFolderDepth: folder tingkat atas = kedalaman 1.
+	MaxFolderDepth = 3
 )
 
 var (
@@ -24,7 +27,27 @@ var (
 	ErrUnsupportedType = errors.New("jenis file tidak didukung (hanya JPEG, PNG, GIF, dan WebP)")
 	ErrTypeMismatch    = errors.New("isi file tidak sesuai dengan ekstensinya")
 	ErrInvalidImage    = errors.New("file bukan gambar yang valid")
+	ErrConflict        = errors.New("nama folder sudah dipakai di tempat ini")
+	ErrInvalidInput    = errors.New("input tidak valid")
 )
+
+func invalidf(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrInvalidInput, fmt.Sprintf(format, a...))
+}
+
+// IsClientError: galat yang disebabkan input pengguna dan aman
+// ditampilkan apa adanya (pesan sudah berbahasa pengguna).
+func IsClientError(err error) bool {
+	for _, target := range []error{
+		ErrTooLarge, ErrUnsupportedType, ErrTypeMismatch, ErrInvalidImage,
+		ErrInvalidInput, ErrConflict,
+	} {
+		if errors.Is(err, target) {
+			return true
+		}
+	}
+	return false
+}
 
 // Storage adalah abstraksi penyimpanan file. Implementasi lokal ada di
 // storage_local.go; adapter object storage bisa ditambahkan nanti tanpa

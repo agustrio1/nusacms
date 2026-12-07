@@ -39,10 +39,10 @@ var adminNav = []NavGroup{
 		{Label: "Tambah Artikel", Path: "/admin/posts/create", Perms: []string{"posts.create"}, Phase: "6"},
 		{Label: "Kategori", Path: "/admin/categories", Perms: []string{"categories.manage"}, Phase: "6"},
 		{Label: "Tag", Path: "/admin/tags", Perms: []string{"tags.manage"}, Phase: "6"},
-		{Label: "Semua Halaman", Path: "/admin/pages", Perms: []string{"pages.view", "pages.manage"}, Phase: "6"},
-		{Label: "Tambah Halaman", Path: "/admin/pages/create", Perms: []string{"pages.create", "pages.manage"}, Phase: "6"},
+		{Label: "Semua Halaman", Path: "/admin/pages", Perms: []string{"pages.view", "pages.manage", "pages.create"}, Ready: true},
+		{Label: "Tambah Halaman", Path: "/admin/pages/create", Perms: []string{"pages.create", "pages.manage"}, Ready: true},
 		{Label: "Komentar", Path: "/admin/comments", Perms: []string{"comments.moderate"}, Phase: "8"},
-		{Label: "Pustaka Media", Path: "/admin/media", Perms: []string{"media.view", "media.upload"}, Phase: "7"},
+		{Label: "Pustaka Media", Path: "/admin/media", Perms: []string{"media.view", "media.upload", "media.manage"}, Ready: true},
 	}},
 	{Key: "appearance", Label: "Tampilan", Icon: "appearance", Items: []NavItem{
 		{Label: "Tema", Path: "/admin/themes", Perms: []string{"themes.manage"}, Phase: "9"},

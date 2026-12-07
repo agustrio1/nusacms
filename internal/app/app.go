@@ -18,8 +18,10 @@ import (
 	"nusacms/internal/database"
 	"nusacms/internal/health"
 	"nusacms/internal/install"
+	"nusacms/internal/media"
 	"nusacms/internal/middleware"
 	"nusacms/internal/notifications"
+	"nusacms/internal/pages"
 	"nusacms/internal/posts"
 	"nusacms/internal/rbac"
 	"nusacms/internal/scheduler"
@@ -66,6 +68,21 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	return a, nil
 }
 
+// bodyLimit membatasi body request: 1 MiB untuk semua rute, kecuali upload
+// media yang boleh sedikit di atas batas satu file (sisanya untuk overhead
+// multipart).
+func bodyLimit(next http.Handler) http.Handler {
+	small := middleware.MaxBody(1 << 20)(next)
+	big := middleware.MaxBody(media.MaxUploadBytes + 1<<20)(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/admin/media/upload" {
+			big.ServeHTTP(w, r)
+			return
+		}
+		small.ServeHTTP(w, r)
+	})
+}
+
 func (a *App) routes() (http.Handler, error) {
 	ac := a.cfg.Auth
 
@@ -88,8 +105,19 @@ func (a *App) routes() (http.Handler, error) {
 	dashSvc := dashboard.NewService(a.db.Pool())
 	taxSvc := taxonomy.NewService(taxonomy.NewPGStore(a.db.Pool()), a.log)
 
-	// Media loader nil sampai Phase 7: blok gambar dilewati saat render.
-	postSvc := posts.NewService(posts.NewPGStore(a.db.Pool()), blocks.DefaultRegistry(), taxSvc, nil, a.log)
+	// Media (Phase 7).
+	mediaStorage, err := media.NewLocalStorage(a.cfg.Media.Dir, a.cfg.Media.BaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("media storage: %w", err)
+	}
+	mediaStore := media.NewPGStore(a.db.Pool())
+	mediaSvc := media.NewService(mediaStore, mediaStorage, a.log)
+	mediaLoader := media.NewLoader(mediaStore, mediaStorage)
+
+	// Konten: artikel (6) dan halaman (6I) berbagi registri blok dan loader media.
+	blockReg := blocks.DefaultRegistry()
+	postSvc := posts.NewService(posts.NewPGStore(a.db.Pool()), blockReg, taxSvc, mediaLoader, a.log)
+	pageSvc := pages.NewService(pages.NewPGStore(a.db.Pool()), blockReg, mediaLoader, a.log)
 
 	// Pekerjaan latar belakang (Phase 6G): penerbitan artikel terjadwal.
 	a.runner = scheduler.New(a.log)
@@ -140,6 +168,8 @@ func (a *App) routes() (http.Handler, error) {
 	dashH := handlers.NewDashboardHandler(adminH, dashSvc)
 	taxH := handlers.NewTaxonomyHandler(adminH, taxSvc)
 	postsH := handlers.NewPostsHandler(adminH, postSvc, taxSvc)
+	pagesH := handlers.NewPagesHandler(adminH, pageSvc)
+	mediaH := handlers.NewMediaHandler(adminH, mediaSvc)
 	loginLimiter := middleware.NewRateLimiter(ac.LoginRateLimit, time.Minute)
 	clientKey := func(r *http.Request) string { return middleware.ClientIP(r).String() }
 
@@ -158,17 +188,18 @@ func (a *App) routes() (http.Handler, error) {
 		middleware.WriteJSONError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed.")
 	})
 
-	// Health dan aset statis: di luar CSRF dan sesi agar tidak menerima cookie.
+	// Health, aset statis, dan file upload: di luar CSRF dan sesi agar tidak menerima cookie.
 	hh := health.NewHandler(a.db, a.log, config.Version)
 	r.Get("/healthz", hh.Live)
 	r.Get("/readyz", hh.Ready)
 	r.Get("/static/*", static.ServeHTTP)
+	r.Get(a.cfg.Media.BaseURL+"/*", mediaStorage.Handler().ServeHTTP)
 
 	r.Group(func(r chi.Router) {
 		// Selama belum ada pengguna, semua halaman diarahkan ke /install.
 		r.Use(middleware.RequireInstalled(installSvc.IsInstalled, a.log))
-		// Batas 1 MiB; rute upload media (Phase 7) memakai batas sendiri.
-		r.Use(middleware.MaxBody(1 << 20))
+		// Batas 1 MiB; upload media punya batas sendiri (lihat bodyLimit).
+		r.Use(bodyLimit)
 		r.Use(csrfMW)
 		r.Use(middleware.Session(authSvc, cookies, a.log))
 		r.Use(middleware.Access(rbacSvc))
@@ -240,6 +271,38 @@ func (a *App) routes() (http.Handler, error) {
 			r.With(postAny).Post("/admin/posts/{id}/delete", postsH.Delete)
 			r.With(postAny).Post("/admin/posts/{id}/autosave", postsH.Autosave)
 			r.With(postAny).Post("/admin/posts/{id}/revisions/{n}/restore", postsH.RestoreRevision)
+
+			// Halaman (Phase 6I). Izin per-halaman diperiksa lagi di pages.Service.
+			// Rute statis (create, preview) menang atas /{id} di chi.
+			pageRead := adminH.RequireAny(pages.ReadPerms()...)
+			pageCreate := adminH.RequireAny(pages.PermCreate, pages.PermManage)
+			r.With(pageRead).Get("/admin/pages", pagesH.List)
+			r.With(pageCreate).Get("/admin/pages/create", pagesH.New)
+			r.With(pageCreate).Post("/admin/pages", pagesH.Create)
+			r.With(pageCreate).Post("/admin/pages/preview", pagesH.PreviewDraft)
+			r.With(pageRead).Get("/admin/pages/{id}/preview", pagesH.Preview)
+			r.With(pageRead).Post("/admin/pages/{id}/preview", pagesH.PreviewDraft)
+			r.With(pageRead).Get("/admin/pages/{id}/edit", pagesH.Edit)
+			r.With(pageRead).Post("/admin/pages/{id}", pagesH.Update)
+			r.With(pageRead).Post("/admin/pages/{id}/status", pagesH.Status)
+			r.With(pageRead).Post("/admin/pages/{id}/restore", pagesH.Restore)
+			r.With(pageRead).Post("/admin/pages/{id}/delete", pagesH.Delete)
+			r.With(pageRead).Post("/admin/pages/{id}/autosave", pagesH.Autosave)
+			r.With(pageRead).Post("/admin/pages/{id}/revisions/{n}/restore", pagesH.RestoreRevision)
+
+			// Media (Phase 7). Izin per-file diperiksa lagi di media.Service.
+			// Rute statis (upload, folders, picker) menang atas /{id} di chi.
+			mediaRead := adminH.RequireAny(media.ReadPerms()...)
+			mediaUpload := adminH.RequireAny(media.PermUpload)
+			mediaManage := adminH.RequireAny(media.PermManage)
+			r.With(mediaRead).Get("/admin/media", mediaH.List)
+			r.With(mediaRead).Get("/admin/media/picker", mediaH.Picker)
+			r.With(mediaUpload).Post("/admin/media/upload", mediaH.Upload)
+			r.With(mediaManage).Post("/admin/media/folders", mediaH.FolderCreate)
+			r.With(mediaManage).Post("/admin/media/folders/{id}/delete", mediaH.FolderDelete)
+			r.With(mediaRead).Get("/admin/media/{id}/edit", mediaH.Edit)
+			r.With(mediaRead).Post("/admin/media/{id}", mediaH.Update)
+			r.With(mediaRead).Post("/admin/media/{id}/delete", mediaH.Delete)
 		})
 	})
 

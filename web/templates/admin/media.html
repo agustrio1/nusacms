@@ -1,0 +1,123 @@
+{{define "content"}}
+{{if .Notice}}<div class="alert alert-success mb-4" role="status">{{.Notice}}</div>{{end}}
+{{if .Error}}<div class="alert alert-danger mb-4" role="alert">{{.Error}}</div>{{end}}
+
+<div class="grid gap-6 lg:grid-cols-4">
+
+  <aside class="space-y-4 lg:col-span-1">
+    <section class="card">
+      <div class="card-header"><h3 class="card-title">Folder</h3></div>
+      <div class="card-body">
+        <ul class="space-y-1 text-sm">
+          <li><a class="hover:underline{{if and (eq .Folder "") }} font-semibold{{end}}" href="/admin/media">Semua media</a></li>
+          <li><a class="hover:underline{{if eq .Folder "none"}} font-semibold{{end}}" href="/admin/media?folder=none">Tanpa folder</a></li>
+          {{range .Folders}}
+          <li class="flex items-center justify-between gap-2 {{.Indent}}">
+            <a class="truncate hover:underline{{if .Active}} font-semibold{{end}}" href="/admin/media?folder={{.ID}}">{{.Name}} <span class="text-xs text-foreground-subtle">({{.Count}})</span></a>
+            {{if $.CanManage}}
+            <form method="post" action="/admin/media/folders/{{.ID}}/delete" class="inline"
+                  data-confirm-submit="Hapus folder ini? Isinya dipindahkan ke tingkat atas.">
+              <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+              <button type="submit" class="btn btn-ghost btn-sm text-danger" aria-label="Hapus folder {{.Name}}">✕</button>
+            </form>
+            {{end}}
+          </li>
+          {{end}}
+        </ul>
+      </div>
+    </section>
+
+    {{if .CanManage}}
+    <section class="card">
+      <div class="card-header"><h3 class="card-title">Folder baru</h3></div>
+      <form method="post" action="/admin/media/folders" novalidate>
+        <div class="card-body space-y-3">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <div>
+            <label class="label" for="f-name">Nama</label>
+            <input id="f-name" name="name" class="input" maxlength="100" required>
+          </div>
+          <div>
+            <label class="label" for="f-parent">Induk</label>
+            <select id="f-parent" name="parent_id" class="input">
+              <option value="">— Tingkat atas —</option>
+              {{range .ParentOptions}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+            </select>
+            <p class="mt-1 text-xs text-foreground-subtle">Maksimal 3 tingkat.</p>
+          </div>
+          <button type="submit" class="btn btn-secondary w-full">Buat folder</button>
+        </div>
+      </form>
+    </section>
+    {{end}}
+  </aside>
+
+  <div class="space-y-4 lg:col-span-3">
+    {{if .CanUpload}}
+    <section class="card">
+      <div class="card-header"><h3 class="card-title">Unggah media</h3></div>
+      <form id="upload-form" method="post" action="/admin/media/upload" enctype="multipart/form-data"
+            data-max-bytes="{{.MaxBytes}}">
+        <div class="card-body space-y-3">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="folder_id" value="{{.UploadFolder}}">
+          <label class="label" for="upload-file">Pilih gambar (JPEG, PNG, GIF, WebP; maksimal {{.MaxMB}} MB per file)</label>
+          <input id="upload-file" type="file" name="file" class="input" multiple
+                 accept="image/jpeg,image/png,image/gif,image/webp">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="btn btn-primary btn-sm">Unggah</button>
+            <p id="upload-status" class="text-sm text-foreground-muted" role="status" aria-live="polite"></p>
+          </div>
+          {{if .UploadFolder}}<p class="text-xs text-foreground-subtle">File akan masuk ke folder yang sedang dibuka.</p>{{end}}
+        </div>
+      </form>
+    </section>
+    {{end}}
+
+    <section class="card">
+      <form method="get" action="/admin/media" class="flex flex-wrap items-center gap-2 px-5 py-3"
+            hx-get="/admin/media" hx-trigger="input changed delay:300ms from:find input, submit"
+            hx-target="#media-grid" hx-push-url="true">
+        <input type="hidden" name="folder" value="{{.Folder}}">
+        <input type="search" name="q" value="{{.Q}}" class="input w-full sm:w-64" placeholder="Cari judul atau nama file…" aria-label="Cari media">
+      </form>
+      <div id="media-grid">{{template "media-grid" .}}</div>
+    </section>
+  </div>
+</div>
+
+<script src="/static/js/media.js?v={{.AssetVersion}}" defer></script>
+{{end}}
+
+
+{{define "media-grid"}}
+{{if .Items}}
+<ul class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 xl:grid-cols-4">
+  {{range .Items}}
+  <li>
+    <a href="/admin/media/{{.ID}}/edit" class="block overflow-hidden rounded-md border border-border hover:border-brand">
+      <img src="{{.URL}}" alt="{{.Alt}}" loading="lazy" decoding="async"
+           {{if and .Width .Height}}width="{{.Width}}" height="{{.Height}}"{{end}}
+           class="aspect-square w-full bg-border object-cover">
+      <span class="block p-2">
+        <span class="block truncate text-sm font-medium">{{.Title}}</span>
+        <span class="block text-xs text-foreground-subtle">{{.Size}}{{if .Dims}} · {{.Dims}}{{end}}</span>
+      </span>
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{if or .Prev .Next}}
+<div class="pagination p-4" role="navigation" aria-label="Halaman">
+  {{if .Prev}}<a class="page-link" href="/admin/media?folder={{.Folder}}&q={{.Q}}&page={{.Prev}}">‹ Sebelumnya</a>{{end}}
+  <span class="page-link" aria-current="page">{{.Page}}</span>
+  {{if .Next}}<a class="page-link" href="/admin/media?folder={{.Folder}}&q={{.Q}}&page={{.Next}}">Berikutnya ›</a>{{end}}
+</div>
+{{end}}
+{{else}}
+<div class="empty-state">
+  <p class="empty-state-title">Belum ada media</p>
+  <p class="empty-state-text">{{if .Q}}Tidak ada media yang cocok dengan pencarian.{{else}}File yang diunggah akan muncul di sini.{{end}}</p>
+</div>
+{{end}}
+{{end}}

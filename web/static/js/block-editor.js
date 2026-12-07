@@ -10,6 +10,9 @@
   const contentInput = document.getElementById('content-input');
   if (!root || !form || !contentInput) return;
 
+  // 6I: awalan URL admin; artikel memakai /admin/posts, halaman /admin/pages.
+  const base = (form.dataset.base || '/admin/posts').replace(/\/+$/, '');
+
   const blockbar = document.getElementById('be-blockbar');
   const banner = document.getElementById('be-banner');
   const statusText = document.getElementById('autosave-status');
@@ -1708,7 +1711,8 @@
       return { ok: false, error: 'Koneksi terputus. Coba lagi.' };
     }
     if (!res.ok) return { ok: false, error: await extractError(res) };
-    const m = res.url.match(/\/admin\/posts\/([0-9a-fA-F-]{36})\/edit/);
+    // 6I: berlaku untuk artikel (/admin/posts) dan halaman (/admin/pages).
+    const m = res.url.match(/\/admin\/(?:posts|pages)\/([0-9a-fA-F-]{36})\/edit/);
     if (!m) {
       // Server membalas 200 dengan formulir yang dirender ulang: ambil pesan kesalahannya.
       const msg = await readAlert(res);
@@ -1757,12 +1761,12 @@
       return;
     }
     // Draf sudah dibuat: simpan berikutnya harus memperbarui, bukan membuat lagi.
-    form.action = '/admin/posts/' + saved.id;
-    form.dataset.autosaveUrl = '/admin/posts/' + saved.id + '/autosave';
-    const base = form.querySelector('[name="base_updated_at"]');
-    if (base) base.value = '';
+    form.action = base + '/' + saved.id; // 6I
+    form.dataset.autosaveUrl = base + '/' + saved.id + '/autosave'; // 6I
+    const baseUpdated = form.querySelector('[name="base_updated_at"]');
+    if (baseUpdated) baseUpdated.value = '';
     const body = new URLSearchParams({ csrf_token: csrf(), status: 'published' });
-    if (!(await postStatus('/admin/posts/' + saved.id + '/status', body))) setBusy(false);
+    if (!(await postStatus(base + '/' + saved.id + '/status', body))) setBusy(false); // 6I
   }
 
   function scheduleAutosave() {

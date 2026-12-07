@@ -24,6 +24,7 @@ type Config struct {
 	Database DatabaseConfig
 	Log      LogConfig
 	Auth     AuthConfig
+	Media    MediaConfig
 }
 
 // HTTPConfig holds HTTP server settings.
@@ -66,6 +67,12 @@ type AuthConfig struct {
 	AttemptWindow    time.Duration
 	LockDuration     time.Duration
 	LoginRateLimit   int // maksimum POST /login per menit per IP
+}
+
+// MediaConfig holds media library settings.
+type MediaConfig struct {
+	Dir     string // folder penyimpanan file upload
+	BaseURL string // awalan URL publik, mis. "/uploads"
 }
 
 // IsProduction reports whether the app runs in production mode.
@@ -125,6 +132,10 @@ func Load() (Config, error) {
 			LockDuration:     l.duration("LOGIN_LOCK_DURATION", 15*time.Minute),
 			LoginRateLimit:   l.int("LOGIN_RATE_LIMIT_PER_MIN", 10),
 		},
+		Media: MediaConfig{
+			Dir:     l.str("MEDIA_DIR", "data/uploads"),
+			BaseURL: strings.TrimRight(l.str("MEDIA_BASE_URL", "/uploads"), "/"),
+		},
 	}
 
 	cfg.validate(l)
@@ -134,6 +145,9 @@ func Load() (Config, error) {
 	}
 	return cfg, nil
 }
+
+// reservedPrefixes tidak boleh dipakai sebagai MEDIA_BASE_URL.
+var reservedPrefixes = []string{"/admin", "/static", "/api", "/install", "/login", "/logout", "/healthz", "/readyz"}
 
 func (c Config) validate(l *loader) {
 	switch c.Env {
@@ -170,6 +184,21 @@ func (c Config) validate(l *loader) {
 	}
 	if c.Auth.MaxLoginAttempts < 1 || c.Auth.MaxIPAttempts < 1 || c.Auth.LoginRateLimit < 1 {
 		l.errs = append(l.errs, errors.New("LOGIN_MAX_ATTEMPTS, LOGIN_MAX_IP_ATTEMPTS and LOGIN_RATE_LIMIT_PER_MIN must be >= 1"))
+	}
+
+	if c.Media.Dir == "" {
+		l.errs = append(l.errs, errors.New("MEDIA_DIR must not be empty"))
+	}
+	b := c.Media.BaseURL
+	if len(b) < 2 || !strings.HasPrefix(b, "/") || strings.HasPrefix(b, "//") || strings.ContainsAny(b, " ?#\\") {
+		l.errs = append(l.errs, errors.New("MEDIA_BASE_URL must be a path such as /uploads"))
+	} else {
+		for _, p := range reservedPrefixes {
+			if b == p || strings.HasPrefix(b, p+"/") {
+				l.errs = append(l.errs, fmt.Errorf("MEDIA_BASE_URL must not start with %s", p))
+				break
+			}
+		}
 	}
 }
 

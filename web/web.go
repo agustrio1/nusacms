@@ -55,6 +55,11 @@ var pages = []pageSpec{
 	adminPage("admin/posts", "templates/admin/posts.html"),
 	adminPage("admin/post-edit", "templates/admin/post_edit.html"),
 	adminPage("admin/post-preview", "templates/admin/post_preview.html"),
+	adminPage("admin/media", "templates/admin/media.html"),
+	adminPage("admin/media-edit", "templates/admin/media_edit.html"),
+	adminPage("admin/pages", "templates/admin/pages.html"),
+	adminPage("admin/page-edit", "templates/admin/page_edit.html"),
+	adminPage("admin/page-preview", "templates/admin/page_preview.html"),
 }
 
 // Renderer merender halaman HTML dari template yang sudah di-parse.
