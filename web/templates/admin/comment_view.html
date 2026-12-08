@@ -1,0 +1,100 @@
+{{define "actions"}}<a class="btn btn-secondary btn-sm" href="/admin/comments">Kembali</a>{{end}}
+
+{{define "content"}}
+{{if .Notice}}<div class="alert alert-success mb-4" role="status">{{.Notice}}</div>{{end}}
+{{if .Error}}<div class="alert alert-danger mb-4" role="alert">{{.Error}}</div>{{end}}
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section class="card lg:col-span-3">
+    <div class="card-header">
+      <h3 class="card-title">Komentar</h3>
+      <span class="badge {{if eq .Tone "success"}}badge-success{{else if eq .Tone "warning"}}badge-warning{{else if eq .Tone "danger"}}badge-danger{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span>
+    </div>
+    <div class="card-body space-y-4">
+      <p class="whitespace-pre-line break-words text-sm">{{.Content}}</p>
+
+      <dl class="space-y-1 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Pengirim</dt><dd>{{.Author}}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Email</dt><dd class="break-all">{{.Email}}</dd></div>
+        {{if .Site}}<div class="flex justify-between gap-3"><dt class="text-foreground-muted">Situs</dt><dd class="break-all">{{.Site}}</dd></div>{{end}}
+        {{if .IP}}<div class="flex justify-between gap-3"><dt class="text-foreground-muted">IP</dt><dd>{{.IP}}</dd></div>{{end}}
+        {{if .UserAgent}}<div class="flex justify-between gap-3"><dt class="text-foreground-muted">Peramban</dt><dd class="break-all text-xs">{{.UserAgent}}</dd></div>{{end}}
+        <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Waktu</dt><dd>{{.When}}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-foreground-muted">Artikel</dt><dd><a class="hover:underline" href="/admin/posts/{{.PostID}}/edit">{{.PostTitle}}</a></dd></div>
+      </dl>
+
+      <div class="flex flex-wrap gap-2 border-t border-border pt-4">
+        {{if eq .Status "trashed"}}
+        <form method="post" action="/admin/comments/{{.ID}}/restore" class="inline">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn btn-primary btn-sm">Pulihkan</button>
+        </form>
+        <form method="post" action="/admin/comments/{{.ID}}/delete" class="inline"
+              data-confirm-submit="Hapus komentar ini secara permanen? Balasan dan riwayatnya ikut terhapus.">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="btn btn-ghost btn-sm text-danger">Hapus permanen</button>
+        </form>
+        {{else}}
+        {{if ne .Status "approved"}}
+        <form method="post" action="/admin/comments/{{.ID}}/approve" class="inline">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="next" value="/admin/comments">
+          <button type="submit" class="btn btn-primary btn-sm">Setujui</button>
+        </form>
+        {{end}}
+        {{if ne .Status "pending"}}
+        <form method="post" action="/admin/comments/{{.ID}}/unapprove" class="inline">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="next" value="/admin/comments">
+          <button type="submit" class="btn btn-secondary btn-sm">Kembalikan ke antrean</button>
+        </form>
+        {{end}}
+        {{if ne .Status "spam"}}
+        <form method="post" action="/admin/comments/{{.ID}}/spam" class="inline">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="next" value="/admin/comments">
+          <button type="submit" class="btn btn-secondary btn-sm">Spam</button>
+        </form>
+        {{end}}
+        <form method="post" action="/admin/comments/{{.ID}}/trash" class="inline">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="next" value="/admin/comments">
+          <button type="submit" class="btn btn-ghost btn-sm text-danger">Sampah</button>
+        </form>
+        {{end}}
+      </div>
+    </div>
+
+    {{if .CanReply}}
+    <div class="border-t border-border p-5">
+      <h4 class="mb-2 text-sm font-semibold">Balas sebagai {{.ReplyName}}</h4>
+      <form method="post" action="/admin/comments/{{.ID}}/reply" novalidate>
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <label class="sr-only" for="reply-text">Isi balasan</label>
+        <textarea id="reply-text" name="content" rows="4" class="textarea" maxlength="5000" required>{{.ReplyText}}</textarea>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">Kirim balasan</button>
+      </form>
+    </div>
+    {{else if eq .Status "approved"}}
+    <p class="border-t border-border p-5 text-sm text-foreground-muted">Batas balasan bersarang sudah tercapai.</p>
+    {{end}}
+  </section>
+
+  <section class="card self-start lg:col-span-2">
+    <div class="card-header"><h3 class="card-title">Riwayat moderasi</h3></div>
+    {{if .Log}}
+    <ul class="divide-y divide-border text-sm">
+      {{range .Log}}
+      <li class="px-4 py-2.5">
+        <span class="font-medium">{{.From}} → {{.To}}</span>
+        <span class="block text-xs text-foreground-subtle">{{.Who}} · {{.When}}</span>
+        {{if .Reason}}<span class="block text-xs text-foreground-muted">{{.Reason}}</span>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="p-4 text-sm text-foreground-muted">Belum ada riwayat.</p>
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	permView   = "media.view"   
-	permUpload = "media.upload" 
-	permManage = "media.manage" 
+	permView   = "media.view"
+	permUpload = "media.upload"
+	permManage = "media.manage"
 )
 
 // Izin yang diekspor agar handler dan rute memakai nama yang sama.

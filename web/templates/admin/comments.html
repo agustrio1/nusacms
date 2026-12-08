@@ -1,0 +1,98 @@
+{{define "content"}}
+<section class="card">
+  <div class="card-header">
+    <div class="overflow-x-auto">
+      <nav class="pagination" aria-label="Filter status">
+        {{range .Tabs}}
+        <a class="page-link" href="/admin/comments{{if .Value}}?status={{.Value}}{{end}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}} ({{.Count}})</a>
+        {{end}}
+      </nav>
+    </div>
+  </div>
+
+  {{if .Notice}}<div class="alert alert-success m-4" role="status">{{.Notice}}</div>{{end}}
+  {{if .Error}}<div class="alert alert-danger m-4" role="alert">{{.Error}}</div>{{end}}
+
+  <form method="get" action="/admin/comments" class="flex flex-wrap items-center gap-2 px-5 py-3"
+        hx-get="/admin/comments" hx-trigger="input changed delay:300ms from:find input, submit"
+        hx-target="#comment-list" hx-push-url="true">
+    <input type="hidden" name="status" value="{{.Status}}">
+    <input type="hidden" name="post" value="{{.Post}}">
+    <input type="search" name="q" value="{{.Q}}" class="input w-full sm:w-64" placeholder="Cari nama, email, atau isi…" aria-label="Cari komentar">
+  </form>
+
+  <form method="post" action="/admin/comments/bulk" id="bulk-form">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <input type="hidden" name="next" value="/admin/comments{{if .Status}}?status={{.Status}}{{end}}">
+    <div class="flex flex-wrap items-center gap-2 px-5 pb-3">
+      <label class="sr-only" for="bulk-action">Aksi massal</label>
+      <select id="bulk-action" name="action" class="input w-auto">
+        <option value="">Aksi massal…</option>
+        {{if eq .Status "trashed"}}
+        <option value="restore">Pulihkan</option>
+        <option value="delete">Hapus permanen</option>
+        {{else}}
+        <option value="approve">Setujui</option>
+        <option value="unapprove">Kembalikan ke antrean</option>
+        <option value="spam">Tandai spam</option>
+        <option value="trash">Pindahkan ke sampah</option>
+        {{end}}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm" id="bulk-apply">Terapkan</button>
+    </div>
+    <div id="comment-list">{{template "comment-list" .}}</div>
+  </form>
+</section>
+
+<script src="/static/js/comments.js?v={{.AssetVersion}}" defer></script>
+{{end}}
+
+
+{{define "comment-list"}}
+{{if .Rows}}
+<div class="table-wrap rounded-none border-0">
+  <table class="data-table">
+    <thead><tr>
+      <th scope="col"><input type="checkbox" id="check-all" aria-label="Pilih semua"></th>
+      <th scope="col">Pengirim</th>
+      <th scope="col">Komentar</th>
+      <th scope="col">Artikel</th>
+      <th scope="col">Status</th>
+      <th scope="col"><span class="sr-only">Aksi</span></th>
+    </tr></thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><input type="checkbox" name="ids" value="{{.ID}}" aria-label="Pilih komentar dari {{.Author}}"></td>
+        <td>
+          <span class="block font-medium">{{.Author}}</span>
+          <span class="block text-xs text-foreground-subtle">{{.Email}}</span>
+        </td>
+        <td class="max-w-md">
+          <span class="{{.Indent}} block text-sm">{{.Excerpt}}</span>
+          <span class="block text-xs text-foreground-subtle">{{.When}}</span>
+        </td>
+        <td class="text-sm"><a class="hover:underline" href="/admin/comments?post={{.PostID}}">{{.PostTitle}}</a></td>
+        <td><span class="badge {{if eq .Tone "success"}}badge-success{{else if eq .Tone "warning"}}badge-warning{{else if eq .Tone "danger"}}badge-danger{{else}}badge-neutral{{end}}">{{.StatusLabel}}</span></td>
+        <td class="whitespace-nowrap text-right">
+          <a class="btn btn-ghost btn-sm" href="/admin/comments/{{.ID}}">Lihat</a>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{if or .Prev .Next}}
+<div class="pagination p-4" role="navigation" aria-label="Halaman">
+  {{if .Prev}}<a class="page-link" href="/admin/comments?status={{.Status}}&q={{.Q}}&post={{.Post}}&page={{.Prev}}">‹ Sebelumnya</a>{{end}}
+  <span class="page-link" aria-current="page">{{.Page}}</span>
+  {{if .Next}}<a class="page-link" href="/admin/comments?status={{.Status}}&q={{.Q}}&post={{.Post}}&page={{.Next}}">Berikutnya ›</a>{{end}}
+</div>
+{{end}}
+{{else}}
+<div class="empty-state">
+  <p class="empty-state-title">Tidak ada komentar</p>
+  <p class="empty-state-text">{{if .Q}}Tidak ada komentar yang cocok dengan pencarian.{{else}}Komentar dari pengunjung akan muncul di sini.{{end}}</p>
+</div>
+{{end}}
+{{end}}

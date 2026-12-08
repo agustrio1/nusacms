@@ -58,9 +58,9 @@ const mediaCols = `m.id::text, m.folder_id::text, m.uploaded_by::text, m.storage
 
 func scanMedia(r rowScanner) (Media, error) {
 	var (
-		m                    Media
-		folder, uploader     *string
-		width, height        *int32
+		m                Media
+		folder, uploader *string
+		width, height    *int32
 	)
 	if err := r.Scan(&m.ID, &folder, &uploader, &m.StorageKey,
 		&m.OriginalFilename, &m.MIME, &m.Extension, &m.Size, &m.SHA256,

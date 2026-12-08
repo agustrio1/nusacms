@@ -60,6 +60,9 @@ var pages = []pageSpec{
 	adminPage("admin/pages", "templates/admin/pages.html"),
 	adminPage("admin/page-edit", "templates/admin/page_edit.html"),
 	adminPage("admin/page-preview", "templates/admin/page_preview.html"),
+	adminPage("admin/comments", "templates/admin/comments.html"),
+	adminPage("admin/comment-view", "templates/admin/comment_view.html"),
+	adminPage("admin/discussion", "templates/admin/discussion.html"),
 }
 
 // Renderer merender halaman HTML dari template yang sudah di-parse.

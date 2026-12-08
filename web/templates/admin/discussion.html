@@ -1,0 +1,48 @@
+{{define "content"}}
+{{if .Notice}}<div class="alert alert-success mb-4" role="status">{{.Notice}}</div>{{end}}
+{{if .Error}}<div class="alert alert-danger mb-4" role="alert">{{.Error}}</div>{{end}}
+
+<section class="card max-w-2xl">
+  <div class="card-header"><h3 class="card-title">Komentar</h3></div>
+  <form method="post" action="/admin/settings/discussion" novalidate>
+    <div class="card-body space-y-5">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="allow_guests" value="1"{{if .Form.AllowGuests}} checked{{end}} class="mt-1">
+        <span>
+          <span class="block font-medium">Izinkan komentar tamu</span>
+          <span class="block text-xs text-foreground-subtle">Bila dimatikan, pengunjung wajib masuk dulu untuk berkomentar.</span>
+        </span>
+      </label>
+
+      <div>
+        <label class="label" for="d-approval">Persetujuan komentar</label>
+        <select id="d-approval" name="approval" class="input">
+          <option value="manual"{{if eq .Form.Approval "manual"}} selected{{end}}>Semua komentar disetujui manual</option>
+          <option value="previous"{{if eq .Form.Approval "previous"}} selected{{end}}>Otomatis bila email itu pernah punya komentar yang disetujui</option>
+        </select>
+        <p class="mt-1 text-xs text-foreground-subtle">Komentar dengan terlalu banyak tautan tetap masuk spam. Moderator selalu langsung disetujui.</p>
+      </div>
+
+      <div>
+        <label class="label" for="d-depth">Balasan bersarang maksimal</label>
+        <select id="d-depth" name="max_depth" class="input w-auto">
+          {{range .Depths}}<option value="{{.}}"{{if eq . $.Form.MaxDepth}} selected{{end}}>{{.}} tingkat{{if eq . 0}} (tanpa balasan){{end}}</option>{{end}}
+        </select>
+        <p class="mt-1 text-xs text-foreground-subtle">Komentar yang sudah ada tidak berubah bila batas diturunkan.</p>
+      </div>
+
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="notify_author" value="1"{{if .Form.NotifyAuthor}} checked{{end}} class="mt-1">
+        <span>
+          <span class="block font-medium">Beri tahu penulis artikel</span>
+          <span class="block text-xs text-foreground-subtle">Notifikasi muncul di header saat ada komentar baru (bukan spam) di artikelnya.</span>
+        </span>
+      </label>
+
+      <button type="submit" class="btn btn-primary">Simpan pengaturan</button>
+    </div>
+  </form>
+</section>
+{{end}}

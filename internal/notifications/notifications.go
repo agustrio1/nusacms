@@ -1,4 +1,4 @@
-// Package notifications membaca notifikasi pengguna untuk header admin.
+// Package notifications membaca dan membuat notifikasi pengguna untuk header admin.
 package notifications
 
 import (
@@ -33,6 +33,23 @@ type Service struct {
 // NewService membuat Service.
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// Create menambah satu notifikasi untuk userID. url boleh kosong; bila diisi
+// harus lolos aturan database (path relatif atau http/https).
+func (s *Service) Create(ctx context.Context, userID, title, body, url string) error {
+	var u *string
+	if url != "" {
+		u = &url
+	}
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO notifications (user_id, title, body, url)
+		 VALUES ($1::text::uuid, $2, $3, $4)`,
+		userID, title, body, u)
+	if err != nil {
+		return fmt.Errorf("create notification: %w", err)
+	}
+	return nil
 }
 
 // Summary mengembalikan jumlah belum dibaca dan 5 notifikasi terbaru milik userID.

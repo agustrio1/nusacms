@@ -13,6 +13,7 @@ import (
 
 	"nusacms/internal/auth"
 	"nusacms/internal/blocks"
+	"nusacms/internal/comments"
 	"nusacms/internal/config"
 	"nusacms/internal/dashboard"
 	"nusacms/internal/database"
@@ -104,6 +105,7 @@ func (a *App) routes() (http.Handler, error) {
 	installSvc := install.NewService(a.db.Pool(), hasher)
 	dashSvc := dashboard.NewService(a.db.Pool())
 	taxSvc := taxonomy.NewService(taxonomy.NewPGStore(a.db.Pool()), a.log)
+	notifSvc := notifications.NewService(a.db.Pool())
 
 	// Media (Phase 7).
 	mediaStorage, err := media.NewLocalStorage(a.cfg.Media.Dir, a.cfg.Media.BaseURL)
@@ -118,6 +120,16 @@ func (a *App) routes() (http.Handler, error) {
 	blockReg := blocks.DefaultRegistry()
 	postSvc := posts.NewService(posts.NewPGStore(a.db.Pool()), blockReg, taxSvc, mediaLoader, a.log)
 	pageSvc := pages.NewService(pages.NewPGStore(a.db.Pool()), blockReg, mediaLoader, a.log)
+
+	// Komentar (Phase 8). Pengaturan Diskusi dibagi antara service dan guard
+	// (8D); notifikasi ke penulis artikel lewat notifSvc.
+	commentStore := comments.NewPGStore(a.db.Pool())
+	discussion := comments.NewSettingsProvider(commentStore)
+	commentSvc := comments.NewService(commentStore, a.log, comments.DefaultMaxDepth)
+	commentSvc.SetSettings(discussion)
+	commentSvc.SetNotifier(notifSvc, commentStore)
+	commentGuard := comments.NewGuard(ac.CSRFSecret, commentStore)
+	commentGuard.SetSettings(discussion)
 
 	// Pekerjaan latar belakang (Phase 6G): penerbitan artikel terjadwal.
 	a.runner = scheduler.New(a.log)
@@ -164,13 +176,18 @@ func (a *App) routes() (http.Handler, error) {
 
 	authH := handlers.NewAuthHandler(authSvc, renderer, cookies, a.log)
 	installH := handlers.NewInstallHandler(installSvc, authSvc, renderer, cookies, config.InstallToken(), config.Version, a.log)
-	adminH := handlers.NewAdminHandler(renderer, rbacSvc, notifications.NewService(a.db.Pool()), config.Version, a.log)
+	adminH := handlers.NewAdminHandler(renderer, rbacSvc, notifSvc, config.Version, a.log)
 	dashH := handlers.NewDashboardHandler(adminH, dashSvc)
 	taxH := handlers.NewTaxonomyHandler(adminH, taxSvc)
 	postsH := handlers.NewPostsHandler(adminH, postSvc, taxSvc)
 	pagesH := handlers.NewPagesHandler(adminH, pageSvc)
+	commentsH := handlers.NewCommentsHandler(adminH, commentSvc)
+	pubCommentsH := handlers.NewPublicCommentsHandler(commentSvc, commentGuard, a.log)
+	discussionH := handlers.NewDiscussionHandler(adminH, discussion)
 	mediaH := handlers.NewMediaHandler(adminH, mediaSvc)
 	loginLimiter := middleware.NewRateLimiter(ac.LoginRateLimit, time.Minute)
+	commentLimiter := middleware.NewRateLimiter(5, time.Minute)       // POST /comments per IP
+	commentTokenLimiter := middleware.NewRateLimiter(30, time.Minute) // GET /comments/token per IP
 	clientKey := func(r *http.Request) string { return middleware.ClientIP(r).String() }
 
 	r := chi.NewRouter()
@@ -216,6 +233,11 @@ func (a *App) routes() (http.Handler, error) {
 		r.Get("/login", authH.ShowLogin)
 		r.With(middleware.RateLimit(loginLimiter, clientKey)).Post("/login", authH.Login)
 		r.Post("/logout", authH.Logout)
+
+		// Komentar publik (Phase 8C). POST tetap lewat CSRF; token formulir
+		// dan honeypot diperiksa di comments.Guard.
+		r.With(middleware.RateLimit(commentTokenLimiter, clientKey)).Get("/comments/token", pubCommentsH.Token)
+		r.With(middleware.RateLimit(commentLimiter, clientKey)).Post("/comments", pubCommentsH.Submit)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAuth)
@@ -303,6 +325,20 @@ func (a *App) routes() (http.Handler, error) {
 			r.With(mediaRead).Get("/admin/media/{id}/edit", mediaH.Edit)
 			r.With(mediaRead).Post("/admin/media/{id}", mediaH.Update)
 			r.With(mediaRead).Post("/admin/media/{id}/delete", mediaH.Delete)
+
+			// Komentar (Phase 8B). Izin diperiksa lagi di comments.Service.
+			// Rute statis (bulk) menang atas /{id} di chi.
+			cmtModerate := adminH.RequireAny(comments.PermModerate)
+			r.With(cmtModerate).Get("/admin/comments", commentsH.List)
+			r.With(cmtModerate).Post("/admin/comments/bulk", commentsH.Bulk)
+			r.With(cmtModerate).Get("/admin/comments/{id}", commentsH.View)
+			r.With(cmtModerate).Post("/admin/comments/{id}/reply", commentsH.Reply)
+			r.With(cmtModerate).Post("/admin/comments/{id}/{action}", commentsH.Moderate)
+
+			// Pengaturan Diskusi (Phase 8D).
+			settingsManage := adminH.RequireAny("settings.manage")
+			r.With(settingsManage).Get("/admin/settings/discussion", discussionH.Show)
+			r.With(settingsManage).Post("/admin/settings/discussion", discussionH.Save)
 		})
 	})
 

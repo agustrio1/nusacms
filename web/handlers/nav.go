@@ -41,7 +41,7 @@ var adminNav = []NavGroup{
 		{Label: "Tag", Path: "/admin/tags", Perms: []string{"tags.manage"}, Phase: "6"},
 		{Label: "Semua Halaman", Path: "/admin/pages", Perms: []string{"pages.view", "pages.manage", "pages.create"}, Ready: true},
 		{Label: "Tambah Halaman", Path: "/admin/pages/create", Perms: []string{"pages.create", "pages.manage"}, Ready: true},
-		{Label: "Komentar", Path: "/admin/comments", Perms: []string{"comments.moderate"}, Phase: "8"},
+		{Label: "Komentar", Path: "/admin/comments", Perms: []string{"comments.moderate"}, Ready: true},
 		{Label: "Pustaka Media", Path: "/admin/media", Perms: []string{"media.view", "media.upload", "media.manage"}, Ready: true},
 	}},
 	{Key: "appearance", Label: "Tampilan", Icon: "appearance", Items: []NavItem{
@@ -74,7 +74,7 @@ var adminNav = []NavGroup{
 		{Label: "Umum", Path: "/admin/settings", Perms: []string{"settings.manage"}, Phase: "12"},
 		{Label: "Penulisan", Path: "/admin/settings/writing", Perms: []string{"settings.manage"}, Phase: "12"},
 		{Label: "Pembacaan", Path: "/admin/settings/reading", Perms: []string{"settings.manage"}, Phase: "12"},
-		{Label: "Diskusi", Path: "/admin/settings/discussion", Perms: []string{"settings.manage"}, Phase: "12"},
+		{Label: "Diskusi", Path: "/admin/settings/discussion", Perms: []string{"settings.manage"}, Ready: true},
 		{Label: "Media", Path: "/admin/settings/media", Perms: []string{"settings.manage"}, Phase: "12"},
 		{Label: "Permalink", Path: "/admin/settings/permalinks", Perms: []string{"settings.manage"}, Phase: "11"},
 		{Label: "Privasi", Path: "/admin/settings/privacy", Perms: []string{"settings.manage"}, Phase: "12"},
